@@ -1,5 +1,7 @@
 [package]
+description = "Stage specific lines from a file by line number"
 edition = "2024"
+license = "0BSD"
 name = "git-lines"
 version = "0.1.0"
 

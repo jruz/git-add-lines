@@ -15,12 +15,18 @@ use crate::patch::TransformOpts;
 
 #[derive(Parser)]
 #[command(name = "git-lines")]
+#[command(version)]
 #[command(about = "Stage specific lines from a file")]
+#[command(long_about = "Stage specific lines from a file by line number.\n\n\
+    Line numbers are 1-indexed and correspond to the current state of the file \
+    (the \"new\" side of the diff). Only lines that are part of the unstaged diff \
+    can be staged.")]
+#[command(after_help = "Examples:\n  git-lines src/main.rs 10 15 20    Stage lines 10, 15, and 20")]
 struct Cli {
     #[arg(help = "File to stage lines from")]
     file: PathBuf,
 
-    #[arg(help = "Line numbers to stage (1-indexed, as shown in your editor)")]
+    #[arg(help = "Line numbers to stage (1-indexed)")]
     lines: Vec<u32>,
 }
 

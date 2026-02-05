@@ -24,6 +24,9 @@ use crate::patch::{
     can be staged.")]
 #[command(after_help = "Examples:\n  git-lines src/main.rs 10 15 20    Stage lines 10, 15, and 20")]
 struct Cli {
+    #[arg(long, help = "Show patch without staging")]
+    dry_run: bool,
+
     #[arg(help = "File to stage lines from")]
     file: PathBuf,
 
@@ -32,6 +35,7 @@ struct Cli {
 }
 
 struct RunOutput {
+    patch: Option<String>,
     staged_lines: Vec<StagedLine>,
 }
 
@@ -40,6 +44,10 @@ fn main() {
 
     match run(&cli) {
         Ok(output) => {
+            if let Some(patch) = output.patch {
+                print!("{patch}");
+                return;
+            }
             println!(
                 "Staged {} line(s) from {}",
                 output.staged_lines.len(),
@@ -186,6 +194,13 @@ fn run(cli: &Cli) -> Result<RunOutput> {
         return Err(Error::NoMatchingLines);
     }
 
+    if cli.dry_run {
+        return Ok(RunOutput {
+            patch: Some(patch_str),
+            staged_lines: Vec::new(),
+        });
+    }
+
     let mut patch_file = tempfile::Builder::new()
         .prefix("git-lines-")
         .suffix(".patch")
@@ -207,5 +222,8 @@ fn run(cli: &Cli) -> Result<RunOutput> {
 
     let staged_lines = patch_staged_lines(&transformed);
 
-    Ok(RunOutput { staged_lines })
+    Ok(RunOutput {
+        patch: None,
+        staged_lines,
+    })
 }

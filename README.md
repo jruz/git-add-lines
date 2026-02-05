@@ -11,8 +11,10 @@ cargo install --path .
 ## Usage
 
 ```bash
-git-lines <file> <lines>...
+git-lines [--dry-run] <file> <lines>...
 ```
+
+Use `--dry-run` to preview the patch without staging.
 
 ### Example
 
@@ -20,6 +22,15 @@ Stage lines 10, 15, and 20 from `src/main.rs`:
 
 ```bash
 git-lines src/main.rs 10 15 20
+```
+
+Output:
+
+```
+Staged 3 line(s) from src/main.rs
+  +10: use std::collections::HashSet;
+  +15: use crate::error::Result;
+  -20: fn old_function() {
 ```
 
 ## How It Works

@@ -999,4 +999,26 @@ mod tests {
 
         Ok(())
     }
+
+    #[test]
+    fn dry_run_shows_patch_without_staging() -> TestResult {
+        let dir = setup_git_repo()?;
+        create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
+        modify_file(&dir, "test.txt", "line 1 modified\nline 2\n")?;
+
+        cargo_bin_cmd!("git-lines")
+            .current_dir(dir.path())
+            .args(["--dry-run", "test.txt", "1"])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("-line 1"))
+            .stdout(predicate::str::contains("+line 1 modified"));
+
+        let staged = get_staged_diff_content(&dir)?;
+        if !staged.is_empty() {
+            return Err("nothing should be staged after dry-run".into());
+        }
+
+        Ok(())
+    }
 }

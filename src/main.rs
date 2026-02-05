@@ -1,17 +1,17 @@
+mod error;
 mod patch;
 
 use std::collections::HashSet;
-use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::Command;
-use std::process::Stdio;
 
 use clap::Parser;
-use color_eyre::Result;
-use color_eyre::eyre::bail;
 
-use crate::patch::Patch;
-use crate::patch::TransformOpts;
+use crate::error::{Error, Result};
+use crate::patch::{
+    StagedLine, StagedLineKind, TransformOpts, patch_file_lines_to_patch_indices,
+    patch_format_plain, patch_parse, patch_staged_lines, patch_transform,
+};
 
 #[derive(Parser)]
 #[command(name = "git-lines")]
@@ -27,17 +27,63 @@ struct Cli {
     file: PathBuf,
 
     #[arg(help = "Line numbers to stage (1-indexed)")]
-    lines: Vec<u32>,
+    lines: Vec<usize>,
 }
 
-fn main() -> Result<()> {
-    color_eyre::install()?;
+struct RunOutput {
+    staged_lines: Vec<StagedLine>,
+    warning: Option<String>,
+}
 
+fn main() {
     let cli = Cli::parse();
 
-    if cli.lines.is_empty() {
-        bail!("No lines specified to stage");
+    match run(&cli) {
+        Ok(output) => {
+            if let Some(warning) = output.warning {
+                eprintln!("Warning: {warning}");
+            }
+            println!(
+                "Staged {} line(s) from {}",
+                output.staged_lines.len(),
+                cli.file.display()
+            );
+            for line in output.staged_lines {
+                let prefix = match line.kind {
+                    StagedLineKind::Addition => "+",
+                    StagedLineKind::Deletion => "-",
+                };
+                println!("  {}{}: {}", prefix, line.line_number, line.content);
+            }
+        }
+        Err(err) => {
+            eprintln!("Error: {err}");
+            std::process::exit(1);
+        }
     }
+}
+
+fn git_repo_root() -> Result<PathBuf> {
+    let output = Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .output()?;
+
+    if !output.status.success() {
+        return Err(Error::GitDiffFailed {
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        });
+    }
+
+    let root = String::from_utf8(output.stdout)?;
+    Ok(PathBuf::from(root.trim()))
+}
+
+fn run(cli: &Cli) -> Result<RunOutput> {
+    if cli.lines.is_empty() {
+        return Err(Error::NoLinesSpecified);
+    }
+
+    let repo_root = git_repo_root()?;
 
     let diff_output = Command::new("git")
         .args(["diff", "--no-color", "--"])
@@ -45,69 +91,70 @@ fn main() -> Result<()> {
         .output()?;
 
     if !diff_output.status.success() {
-        let stderr = String::from_utf8_lossy(&diff_output.stderr);
-        bail!("git diff failed: {stderr}");
+        return Err(Error::GitDiffFailed {
+            stderr: String::from_utf8_lossy(&diff_output.stderr).into_owned(),
+        });
     }
 
     let diff = String::from_utf8(diff_output.stdout)?;
 
     if diff.is_empty() {
-        bail!("No unstaged changes in {}", cli.file.display());
+        return Err(Error::NoUnstagedChanges {
+            file: cli.file.clone(),
+        });
     }
 
-    let patch = Patch::parse(&diff)?;
+    let patch = patch_parse(&diff)?;
 
-    let file_lines: HashSet<u32> = cli.lines.iter().copied().collect();
-    let patch_indices = patch.file_lines_to_patch_indices(&file_lines);
+    let file_lines: HashSet<usize> = cli.lines.iter().copied().collect();
+    let patch_indices = patch_file_lines_to_patch_indices(&patch, &file_lines)?;
 
     if patch_indices.is_empty() {
-        bail!(
-            "None of the specified lines ({}) are part of the diff",
-            cli.lines
-                .iter()
-                .map(std::string::ToString::to_string)
-                .collect::<Vec<_>>()
-                .join(", ")
-        );
-    }
-
-    let transformed = patch.transform(&TransformOpts {
-        file_name_override: None,
-        included_line_indices: patch_indices,
-        reverse: false,
-    });
-
-    let patch_str = transformed.format_plain();
-
-    if patch_str.is_empty() {
-        bail!("No matching lines found in the diff");
-    }
-
-    let mut apply = Command::new("git")
-        .args(["apply", "--cached", "-"])
-        .stdin(Stdio::piped())
-        .spawn()?;
-
-    if let Some(stdin) = apply.stdin.as_mut() {
-        stdin.write_all(patch_str.as_bytes())?;
-    }
-
-    let status = apply.wait()?;
-
-    if !status.success() {
-        eprintln!("Generated patch:\n{patch_str}");
-        bail!("git apply failed");
-    }
-
-    println!(
-        "Staged line(s) {} from {}",
-        cli.lines
+        let lines_str = cli
+            .lines
             .iter()
             .map(std::string::ToString::to_string)
             .collect::<Vec<_>>()
-            .join(", "),
-        cli.file.display()
-    );
+            .join(", ");
+        return Err(Error::LinesNotInDiff { lines: lines_str });
+    }
 
-    Ok(())
+    let transformed = patch_transform(
+        &patch,
+        &TransformOpts {
+            included_line_indices: patch_indices,
+        },
+    )?;
+
+    let patch_str = patch_format_plain(&transformed);
+
+    if patch_str.is_empty() {
+        return Err(Error::NoMatchingLines);
+    }
+
+    let mut patch_file = tempfile::Builder::new()
+        .prefix("git-lines-")
+        .suffix(".patch")
+        .tempfile()?;
+    std::io::Write::write_all(&mut patch_file, patch_str.as_bytes())?;
+
+    let apply_output = Command::new("git")
+        .args(["apply", "--cached"])
+        .arg(patch_file.path())
+        .current_dir(&repo_root)
+        .output()?;
+
+    if !apply_output.status.success() {
+        return Err(Error::GitApplyFailed {
+            stderr: String::from_utf8_lossy(&apply_output.stderr).into_owned(),
+            patch: patch_str,
+        });
+    }
+
+    let staged_lines = patch_staged_lines(&transformed);
+
+    Ok(RunOutput {
+        staged_lines,
+        warning: None,
+    })
 }

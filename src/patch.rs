@@ -163,6 +163,35 @@ fn patch_contains_changes(patch: &Patch) -> bool {
     patch.hunks.iter().any(hunk_contains_changes)
 }
 
+pub fn patch_diffable_lines(patch: &Patch) -> HashSet<usize> {
+    let mut diffable_lines = HashSet::new();
+
+    for hunk in &patch.hunks {
+        let mut current_old_line = hunk.old_start;
+        let mut current_new_line = hunk.new_start;
+
+        for line in &hunk.body_lines {
+            match line.kind {
+                PatchLineKind::Addition => {
+                    diffable_lines.insert(current_new_line);
+                    current_new_line += 1;
+                }
+                PatchLineKind::Deletion => {
+                    diffable_lines.insert(current_old_line);
+                    current_old_line += 1;
+                }
+                PatchLineKind::Context => {
+                    current_old_line += 1;
+                    current_new_line += 1;
+                }
+                PatchLineKind::NewlineMessage => {}
+            }
+        }
+    }
+
+    diffable_lines
+}
+
 pub fn patch_file_lines_to_patch_indices(
     patch: &Patch,
     file_lines: &HashSet<usize>,

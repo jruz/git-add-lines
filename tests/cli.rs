@@ -136,10 +136,10 @@ mod tests {
 
         cargo_bin_cmd!("git-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "100"])
+            .args(["test.txt", "1"])
             .assert()
             .failure()
-            .stderr(predicate::str::contains("are part of the diff"));
+            .stderr(predicate::str::contains("Line 1 is not part of the diff"));
 
         Ok(())
     }
@@ -246,7 +246,7 @@ mod tests {
             .args(["nonexistent.txt", "1"])
             .assert()
             .failure()
-            .stderr(predicate::str::contains("No unstaged changes"));
+            .stderr(predicate::str::contains("File not found: nonexistent.txt"));
 
         Ok(())
     }
@@ -714,9 +714,7 @@ mod tests {
             .args(["test.txt", "0"])
             .assert()
             .failure()
-            .stderr(predicate::str::contains(
-                "None of the specified lines (0) are part of the diff",
-            ));
+            .stderr(predicate::str::contains("Line 0 is outside file range"));
 
         Ok(())
     }
@@ -996,7 +994,7 @@ mod tests {
             .assert()
             .failure()
             .stderr(predicate::str::contains(
-                "None of the specified lines (999999) are part of the diff",
+                "Line 999999 is outside file range (1-2)",
             ));
 
         Ok(())

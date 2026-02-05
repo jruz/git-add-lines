@@ -9,8 +9,9 @@ use clap::Parser;
 
 use crate::error::{Error, Result};
 use crate::patch::{
-    StagedLine, StagedLineKind, TransformOpts, patch_file_lines_to_patch_indices,
-    patch_format_plain, patch_parse, patch_staged_lines, patch_transform,
+    StagedLine, StagedLineKind, TransformOpts, patch_diffable_lines,
+    patch_file_lines_to_patch_indices, patch_format_plain, patch_parse, patch_staged_lines,
+    patch_transform,
 };
 
 #[derive(Parser)]
@@ -32,7 +33,6 @@ struct Cli {
 
 struct RunOutput {
     staged_lines: Vec<StagedLine>,
-    warning: Option<String>,
 }
 
 fn main() {
@@ -40,9 +40,6 @@ fn main() {
 
     match run(&cli) {
         Ok(output) => {
-            if let Some(warning) = output.warning {
-                eprintln!("Warning: {warning}");
-            }
             println!(
                 "Staged {} line(s) from {}",
                 output.staged_lines.len(),
@@ -63,6 +60,11 @@ fn main() {
     }
 }
 
+fn file_line_count(path: &PathBuf) -> Result<usize> {
+    let content = std::fs::read_to_string(path)?;
+    Ok(content.lines().count())
+}
+
 fn git_repo_root() -> Result<PathBuf> {
     let output = Command::new("git")
         .args(["rev-parse", "--show-toplevel"])
@@ -76,6 +78,46 @@ fn git_repo_root() -> Result<PathBuf> {
 
     let root = String::from_utf8(output.stdout)?;
     Ok(PathBuf::from(root.trim()))
+}
+
+fn validate_lines(
+    lines: &[usize],
+    total_lines: usize,
+    diffable_lines: &HashSet<usize>,
+) -> Result<()> {
+    let mut lines_outside_range: Vec<usize> = Vec::new();
+    let mut lines_not_in_diff: Vec<usize> = Vec::new();
+
+    for &line in lines {
+        if line == 0 || line > total_lines {
+            lines_outside_range.push(line);
+        } else if diffable_lines.contains(&line) {
+        } else {
+            lines_not_in_diff.push(line);
+        }
+    }
+
+    let all_lines_invalid = !lines_outside_range.is_empty() || !lines_not_in_diff.is_empty();
+    let has_valid_lines = lines
+        .iter()
+        .any(|line| !lines_outside_range.contains(line) && !lines_not_in_diff.contains(line));
+
+    if all_lines_invalid && !has_valid_lines {
+        let mut errors: Vec<String> = Vec::new();
+        for line in &lines_outside_range {
+            errors.push(format!(
+                "Line {line} is outside file range (1-{total_lines})"
+            ));
+        }
+        for line in &lines_not_in_diff {
+            errors.push(format!("Line {line} is not part of the diff"));
+        }
+        return Err(Error::InvalidLines {
+            message: errors.join("\n"),
+        });
+    }
+
+    Ok(())
 }
 
 fn run(cli: &Cli) -> Result<RunOutput> {
@@ -99,25 +141,37 @@ fn run(cli: &Cli) -> Result<RunOutput> {
     let diff = String::from_utf8(diff_output.stdout)?;
 
     if diff.is_empty() {
-        return Err(Error::NoUnstagedChanges {
+        if cli.file.exists() {
+            return Err(Error::NoUnstagedChanges {
+                file: cli.file.clone(),
+            });
+        }
+        return Err(Error::FileNotFound {
             file: cli.file.clone(),
         });
     }
 
     let patch = patch_parse(&diff)?;
 
+    let diffable_lines = patch_diffable_lines(&patch);
+    let file_lines_count = if cli.file.exists() {
+        Some(file_line_count(&cli.file)?)
+    } else {
+        None
+    };
+    let max_diff_line = diffable_lines.iter().copied().max();
+
+    let total_lines = match (file_lines_count, max_diff_line) {
+        (Some(file_count), Some(diff_max)) => file_count.max(diff_max),
+        (Some(file_count), None) => file_count,
+        (None, Some(diff_max)) => diff_max,
+        (None, None) => 0,
+    };
+
+    validate_lines(&cli.lines, total_lines, &diffable_lines)?;
+
     let file_lines: HashSet<usize> = cli.lines.iter().copied().collect();
     let patch_indices = patch_file_lines_to_patch_indices(&patch, &file_lines)?;
-
-    if patch_indices.is_empty() {
-        let lines_str = cli
-            .lines
-            .iter()
-            .map(std::string::ToString::to_string)
-            .collect::<Vec<_>>()
-            .join(", ");
-        return Err(Error::LinesNotInDiff { lines: lines_str });
-    }
 
     let transformed = patch_transform(
         &patch,
@@ -153,8 +207,5 @@ fn run(cli: &Cli) -> Result<RunOutput> {
 
     let staged_lines = patch_staged_lines(&transformed);
 
-    Ok(RunOutput {
-        staged_lines,
-        warning: None,
-    })
+    Ok(RunOutput { staged_lines })
 }

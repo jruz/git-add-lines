@@ -2,6 +2,9 @@ use std::path::PathBuf;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("File not found: {file}")]
+    FileNotFound { file: PathBuf },
+
     #[error("git apply failed: {stderr}\n\nGenerated patch:\n{patch}")]
     GitApplyFailed { stderr: String, patch: String },
 
@@ -14,6 +17,9 @@ pub enum Error {
     #[error("Invalid hunk header: {header}")]
     InvalidHunkHeader { header: String },
 
+    #[error("{message}")]
+    InvalidLines { message: String },
+
     #[error("Invalid patch line prefix '{prefix}': {line}")]
     InvalidPatchLine { prefix: char, line: String },
 
@@ -22,9 +28,6 @@ pub enum Error {
 
     #[error(transparent)]
     Io(#[from] std::io::Error),
-
-    #[error("None of the specified lines ({lines}) are part of the diff")]
-    LinesNotInDiff { lines: String },
 
     #[error("No lines specified to stage")]
     NoLinesSpecified,

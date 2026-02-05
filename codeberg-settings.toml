@@ -1,0 +1,74 @@
+[labels.bugs]
+color = "d73a4a"
+description = "Bug fixes in application code"
+exclusive = false
+is_archived = false
+name = "bugs"
+
+[labels.deps]
+color = "0075ca"
+description = "Dependency updates"
+exclusive = false
+is_archived = false
+name = "deps"
+
+[labels.feat]
+color = "2da44e"
+description = "New functionality users can see or use"
+exclusive = false
+is_archived = false
+name = "feat"
+
+[labels.refa]
+color = "a2eeef"
+description = "Code restructuring, cleanup, renaming"
+exclusive = false
+is_archived = false
+name = "refa"
+
+[labels.tool]
+color = "7057ff"
+description = "CI, config, tooling, dev setup, tests"
+exclusive = false
+is_archived = false
+name = "tool"
+
+[repository]
+name = "git-lines"
+owner = "jruz"
+topics = ["git", "cli", "rust"]
+
+[repository.settings]
+allow_fast_forward_only_merge = true
+allow_merge_commits = false
+allow_rebase = false
+allow_rebase_explicit = false
+allow_rebase_update = true
+allow_squash_merge = true
+archived = false
+default_allow_maintainer_edit = false
+default_branch = "main"
+default_delete_branch_after_merge = true
+default_merge_style = "squash"
+default_update_style = "merge"
+description = "Stage specific lines from modified files, independent of hunk boundaries"
+globally_editable_wiki = false
+has_actions = false
+has_issues = true
+has_packages = false
+has_projects = false
+has_pull_requests = true
+has_releases = true
+has_wiki = false
+ignore_whitespace_conflicts = false
+mirror_interval = ""
+name = "git-lines"
+private = false
+template = false
+website = ""
+wiki_branch = "main"
+
+[repository.settings.internal_tracker]
+allow_only_contributors_to_track_time = true
+enable_issue_dependencies = true
+enable_time_tracker = true

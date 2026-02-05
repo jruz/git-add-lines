@@ -1,6 +1,6 @@
 # git-lines
 
-Stage specific lines from a file by line number.
+Stage specific lines from modified files, independent of hunk boundaries.
 
 ## Installation
 

@@ -11,6 +11,7 @@
     nushell
     ripgrep
     taplo
+    woodpecker-cli
   ];
 
   languages.rust = {

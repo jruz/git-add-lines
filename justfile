@@ -43,8 +43,12 @@ toml-fmt:
 toml-fmt-fix:
     taplo format *.toml
 
+ci-lint:
+    woodpecker-cli lint .woodpecker/
+
 lint:
     just rust-lint
+    just ci-lint
 
 fmt:
     just rust-fmt
@@ -58,3 +62,23 @@ check:
     just fix
     just lint
     just fmt
+
+build-linux:
+    cargo build --release
+    cp target/release/git-lines git-lines-linux-x86_64
+
+build-macos:
+    rustup target add x86_64-apple-darwin aarch64-apple-darwin
+    cargo build --release --target x86_64-apple-darwin
+    cargo build --release --target aarch64-apple-darwin
+    cp target/x86_64-apple-darwin/release/git-lines git-lines-macos-x86_64
+    cp target/aarch64-apple-darwin/release/git-lines git-lines-macos-arm64
+
+build-macos-cross:
+    cargo build --release --target x86_64-apple-darwin
+    cargo build --release --target aarch64-apple-darwin
+    cp target/x86_64-apple-darwin/release/git-lines git-lines-macos-x86_64
+    cp target/aarch64-apple-darwin/release/git-lines git-lines-macos-arm64
+
+release-upload tag:
+    ./scripts/release-upload.nu {{ tag }}

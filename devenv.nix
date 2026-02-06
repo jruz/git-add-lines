@@ -16,8 +16,14 @@
 
   languages.rust = {
     enable = true;
-    channel = "stable";
-    version = "1.93.0";
+    toolchainFile = ./rust-toolchain.toml;
+  };
+
+  git-hooks.hooks.check = {
+    enable = true;
+    entry = "just check";
+    language = "system";
+    pass_filenames = false;
   };
 
   enterShell = ''

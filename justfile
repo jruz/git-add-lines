@@ -58,10 +58,14 @@ fix:
     just rust-fix
     just toml-fmt-fix
 
+test:
+    just rust-test
+
 check:
     just fix
     just lint
     just fmt
+    just test
 
 build-linux:
     cargo build --release

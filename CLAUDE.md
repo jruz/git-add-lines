@@ -20,6 +20,7 @@ cargo clippy
 
 1. Runs `git diff` on the specified file
 2. Parses the diff into hunks and lines
-3. Maps user-provided line numbers (1-indexed) to patch indices
-4. Transforms the patch to include only selected lines
-5. Pipes the transformed patch to `git apply --cached`
+3. If no line numbers given, displays the numbered diff
+4. Maps user-provided diff line numbers (1-indexed body positions) to patch indices
+5. Transforms the patch to include only selected lines
+6. Pipes the transformed patch to `git apply --cached`

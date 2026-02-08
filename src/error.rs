@@ -29,9 +29,6 @@ pub enum Error {
     #[error(transparent)]
     Io(#[from] std::io::Error),
 
-    #[error("No lines specified to stage")]
-    NoLinesSpecified,
-
     #[error("No matching lines found in the diff")]
     NoMatchingLines,
 

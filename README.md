@@ -11,33 +11,44 @@ cargo install --path .
 ## Usage
 
 ```bash
-git-add-lines [--dry-run] <file> <lines>...
+git-add-lines <file>            # Show numbered diff
+git-add-lines <file> <lines>... # Stage specific diff lines
+git-add-lines --dry-run <file> <lines>...  # Preview patch without staging
 ```
-
-Use `--dry-run` to preview the patch without staging.
 
 ### Example
 
-Stage lines 10, 15, and 20 from `src/main.rs`:
+View the numbered diff to see which lines can be staged:
 
 ```bash
-git-add-lines src/main.rs 10 15 20
+git-add-lines src/main.rs
 ```
 
-Output:
+```
+   @@ -1,3 +1,3 @@
+    line 1
+2  -line 2
+3  +line 2 modified
+    line 3
+```
+
+Stage lines 2 and 3 (the deletion and addition):
+
+```bash
+git-add-lines src/main.rs 2 3
+```
 
 ```
-Staged 3 line(s) from src/main.rs
-  +10: use std::collections::HashSet;
-  +15: use crate::error::Result;
-  -20: fn old_function() {
+Staged 2 line(s) from src/main.rs
+  -2: line 2
+  +3: line 2 modified
 ```
 
 ## How It Works
 
-`git-add-lines` extracts the diff for a file, filters it to include only the specified line numbers, and stages the result using `git apply --cached`.
+`git-add-lines` extracts the diff for a file, filters it to include only the selected diff lines, and stages the result using `git apply --cached`.
 
-Line numbers are 1-indexed and correspond to the current state of the file (the "new" side of the diff).
+Line numbers are 1-indexed positions within the diff body. Only changed lines (additions and deletions) can be staged.
 
 ## License
 

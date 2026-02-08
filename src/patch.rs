@@ -163,28 +163,19 @@ fn patch_contains_changes(patch: &Patch) -> bool {
     patch.hunks.iter().any(hunk_contains_changes)
 }
 
+pub fn patch_diff_line_count(patch: &Patch) -> usize {
+    patch.hunks.iter().map(|hunk| hunk.body_lines.len()).sum()
+}
+
 pub fn patch_diffable_lines(patch: &Patch) -> HashSet<usize> {
     let mut diffable_lines = HashSet::new();
+    let mut diff_line = 0;
 
     for hunk in &patch.hunks {
-        let mut current_old_line = hunk.old_start;
-        let mut current_new_line = hunk.new_start;
-
         for line in &hunk.body_lines {
-            match line.kind {
-                PatchLineKind::Addition => {
-                    diffable_lines.insert(current_new_line);
-                    current_new_line += 1;
-                }
-                PatchLineKind::Deletion => {
-                    diffable_lines.insert(current_old_line);
-                    current_old_line += 1;
-                }
-                PatchLineKind::Context => {
-                    current_old_line += 1;
-                    current_new_line += 1;
-                }
-                PatchLineKind::NewlineMessage => {}
+            diff_line += 1;
+            if matches!(line.kind, PatchLineKind::Addition | PatchLineKind::Deletion) {
+                diffable_lines.insert(diff_line);
             }
         }
     }
@@ -192,48 +183,58 @@ pub fn patch_diffable_lines(patch: &Patch) -> HashSet<usize> {
     diffable_lines
 }
 
-pub fn patch_file_lines_to_patch_indices(
+pub fn patch_diff_lines_to_patch_indices(
     patch: &Patch,
-    file_lines: &HashSet<usize>,
+    diff_lines: &HashSet<usize>,
 ) -> Result<HashSet<usize>> {
     let mut patch_indices = HashSet::new();
+    let mut diff_line = 0;
 
     for (hunk_idx, hunk) in patch.hunks.iter().enumerate() {
         let patch_line_start = patch_hunk_start_idx(patch, hunk_idx)? + 1;
-        let mut current_old_line = hunk.old_start;
-        let mut current_new_line = hunk.new_start;
 
-        for (body_idx, line) in hunk.body_lines.iter().enumerate() {
-            let patch_line_idx = patch_line_start + body_idx;
-
-            match line.kind {
-                PatchLineKind::Addition => {
-                    if file_lines.contains(&current_new_line) {
-                        patch_indices.insert(patch_line_idx);
-                    }
-                    current_new_line += 1;
-                }
-                PatchLineKind::Deletion => {
-                    if file_lines.contains(&current_old_line) {
-                        patch_indices.insert(patch_line_idx);
-                    }
-                    current_old_line += 1;
-                }
-                PatchLineKind::Context => {
-                    if file_lines.contains(&current_new_line)
-                        || file_lines.contains(&current_old_line)
-                    {
-                        patch_indices.insert(patch_line_idx);
-                    }
-                    current_old_line += 1;
-                    current_new_line += 1;
-                }
-                PatchLineKind::NewlineMessage => {}
+        for (body_idx, _line) in hunk.body_lines.iter().enumerate() {
+            diff_line += 1;
+            if diff_lines.contains(&diff_line) {
+                let patch_line_idx = patch_line_start + body_idx;
+                patch_indices.insert(patch_line_idx);
             }
         }
     }
 
     Ok(patch_indices)
+}
+
+pub fn patch_format_numbered(patch: &Patch) -> String {
+    let total_lines = patch_diff_line_count(patch);
+    let width = total_lines.to_string().len();
+    let padding = " ".repeat(width);
+    let mut result = String::new();
+    let mut diff_line: usize = 0;
+
+    for hunk in &patch.hunks {
+        result.push_str(&padding);
+        result.push_str("  ");
+        result.push_str(&hunk_format_header_line(hunk));
+        result.push('\n');
+
+        for line in &hunk.body_lines {
+            diff_line += 1_usize;
+            let is_changed = matches!(line.kind, PatchLineKind::Addition | PatchLineKind::Deletion);
+
+            if is_changed {
+                let num = format!("{diff_line:>width$}");
+                result.push_str(&num);
+            } else {
+                result.push_str(&padding);
+            }
+            result.push_str("  ");
+            result.push_str(&line.content);
+            result.push('\n');
+        }
+    }
+
+    result
 }
 
 pub fn patch_format_plain(patch: &Patch) -> String {
@@ -304,38 +305,32 @@ pub fn patch_parse(patch_str: &str) -> Result<Patch> {
     })
 }
 
-pub fn patch_staged_lines(patch: &Patch) -> Vec<StagedLine> {
+pub fn patch_staged_lines(patch: &Patch, selected_diff_lines: &HashSet<usize>) -> Vec<StagedLine> {
     let mut result = Vec::new();
+    let mut diff_line = 0;
 
     for hunk in &patch.hunks {
-        let mut old_line = hunk.old_start;
-        let mut new_line = hunk.new_start;
-
         for line in &hunk.body_lines {
+            diff_line += 1;
+            if !selected_diff_lines.contains(&diff_line) {
+                continue;
+            }
             match line.kind {
                 PatchLineKind::Addition => {
-                    let content = line.content.chars().skip(1).collect();
                     result.push(StagedLine {
-                        content,
-                        line_number: new_line,
+                        content: line.content.chars().skip(1).collect(),
+                        line_number: diff_line,
                         kind: StagedLineKind::Addition,
                     });
-                    new_line += 1;
                 }
                 PatchLineKind::Deletion => {
-                    let content = line.content.chars().skip(1).collect();
                     result.push(StagedLine {
-                        content,
-                        line_number: old_line,
+                        content: line.content.chars().skip(1).collect(),
+                        line_number: diff_line,
                         kind: StagedLineKind::Deletion,
                     });
-                    old_line += 1;
                 }
-                PatchLineKind::Context => {
-                    old_line += 1;
-                    new_line += 1;
-                }
-                PatchLineKind::NewlineMessage => {}
+                PatchLineKind::Context | PatchLineKind::NewlineMessage => {}
             }
         }
     }

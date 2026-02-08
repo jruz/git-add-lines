@@ -1,9 +1,9 @@
 [package]
-description = "Stage specific lines from a file by line number"
+description = "Stage specific lines from a file by diff line number"
 edition = "2024"
 license = "0BSD"
 name = "git-add-lines"
-version = "0.1.0"
+version = "0.2.0"
 
 [dependencies]
 clap = { version = "4.5.57", features = ["derive"] }

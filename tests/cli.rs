@@ -86,7 +86,9 @@ mod tests {
             .arg("--help")
             .assert()
             .success()
-            .stdout(predicate::str::contains("Stage specific lines from a file"));
+            .stdout(predicate::str::contains(
+                "Stage specific lines from a file by diff line number",
+            ));
     }
 
     #[test]
@@ -98,7 +100,7 @@ mod tests {
     }
 
     #[test]
-    fn no_lines_specified_shows_error() -> TestResult {
+    fn no_lines_shows_numbered_diff() -> TestResult {
         let dir = setup_git_repo()?;
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
         modify_file(&dir, "test.txt", "line 1\nline 2 modified\n")?;
@@ -107,8 +109,9 @@ mod tests {
             .current_dir(dir.path())
             .arg("test.txt")
             .assert()
-            .failure()
-            .stderr(predicate::str::contains("No lines specified"));
+            .success()
+            .stdout(predicate::str::contains("2  -line 2"))
+            .stdout(predicate::str::contains("3  +line 2 modified"));
 
         Ok(())
     }
@@ -129,7 +132,7 @@ mod tests {
     }
 
     #[test]
-    fn lines_not_in_diff_shows_error() -> TestResult {
+    fn context_line_shows_error() -> TestResult {
         let dir = setup_git_repo()?;
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
         modify_file(&dir, "test.txt", "line 1\nline 2 modified\nline 3\n")?;
@@ -139,7 +142,9 @@ mod tests {
             .args(["test.txt", "1"])
             .assert()
             .failure()
-            .stderr(predicate::str::contains("Line 1 is not part of the diff"));
+            .stderr(predicate::str::contains(
+                "Line 1 is not a changed line in the diff",
+            ));
 
         Ok(())
     }
@@ -152,12 +157,12 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "2"])
+            .args(["test.txt", "2", "3"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged 2 line(s)"))
             .stdout(predicate::str::contains("-2: line 2"))
-            .stdout(predicate::str::contains("+2: line 2 modified"));
+            .stdout(predicate::str::contains("+3: line 2 modified"));
 
         assert_staged_contains(&dir, "-line 2")?;
         assert_staged_contains(&dir, "+line 2 modified")?;
@@ -181,7 +186,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1", "9"])
+            .args(["test.txt", "1", "2", "9", "10"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged 4 line(s)"));
@@ -206,7 +211,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1", "2"])
+            .args(["test.txt", "1", "2", "3", "4"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged 4 line(s)"));
@@ -298,7 +303,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "2"])
+            .args(["test.txt", "2", "5"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged 2 line(s)"));
@@ -328,7 +333,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(&subdir)
-            .args(["../test.txt", "2"])
+            .args(["../test.txt", "2", "3"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged 2 line(s)"));
@@ -346,7 +351,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["file with spaces.txt", "2"])
+            .args(["file with spaces.txt", "2", "3"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged 2 line(s)"));
@@ -364,7 +369,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "2"])
+            .args(["test.txt", "2", "4"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged"));
@@ -382,11 +387,11 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1"])
+            .args(["test.txt", "1", "2"])
             .assert()
             .success()
             .stdout(predicate::str::contains("-1: line 1"))
-            .stdout(predicate::str::contains("+1: line 1 modified"));
+            .stdout(predicate::str::contains("+2: line 1 modified"));
 
         assert_staged_contains(&dir, "-line 1")?;
         assert_staged_contains(&dir, "+line 1 modified")?;
@@ -402,11 +407,11 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "3"])
+            .args(["test.txt", "3", "4"])
             .assert()
             .success()
             .stdout(predicate::str::contains("-3: line 3"))
-            .stdout(predicate::str::contains("+3: line 3 modified"));
+            .stdout(predicate::str::contains("+4: line 3 modified"));
 
         assert_staged_contains(&dir, "-line 3")?;
         assert_staged_contains(&dir, "+line 3 modified")?;
@@ -440,7 +445,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "2", "2", "2"])
+            .args(["test.txt", "2", "3", "2", "3"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged 2 line(s)"));
@@ -463,7 +468,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1"])
+            .args(["test.txt", "1", "2"])
             .assert()
             .success();
 
@@ -481,7 +486,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1"])
+            .args(["test.txt", "1", "2"])
             .assert()
             .success();
 
@@ -506,7 +511,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1"])
+            .args(["test.txt", "1", "2"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged 2 line(s)"));
@@ -532,6 +537,30 @@ mod tests {
             .stdout(predicate::str::contains("+2: new line"));
 
         assert_staged_contains(&dir, "+new line")?;
+
+        Ok(())
+    }
+
+    #[test]
+    fn stage_deletion_without_addition() -> TestResult {
+        let dir = setup_git_repo()?;
+        create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
+        modify_file(&dir, "test.txt", "line 1\nline 2 modified\nline 3\n")?;
+
+        cargo_bin_cmd!("git-add-lines")
+            .current_dir(dir.path())
+            .args(["test.txt", "2"])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("Staged 1 line(s)"))
+            .stdout(predicate::str::contains("-2: line 2"));
+
+        assert_staged_contains(&dir, "-line 2")?;
+
+        let staged = get_staged_diff_content(&dir)?;
+        if staged.contains("+line 2 modified") {
+            return Err("addition should not be staged".into());
+        }
 
         Ok(())
     }
@@ -567,7 +596,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "3", "1"])
+            .args(["test.txt", "6", "3", "4", "1"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged 4 line(s)"));
@@ -593,7 +622,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1"])
+            .args(["test.txt", "1", "2"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged 2 line(s)"));
@@ -612,7 +641,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1"])
+            .args(["test.txt", "1", "2"])
             .assert()
             .success();
 
@@ -629,7 +658,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1"])
+            .args(["test.txt", "1", "2"])
             .assert()
             .success();
 
@@ -691,7 +720,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1"])
+            .args(["test.txt", "1", "2"])
             .assert()
             .success();
 
@@ -714,7 +743,7 @@ mod tests {
             .args(["test.txt", "0"])
             .assert()
             .failure()
-            .stderr(predicate::str::contains("Line 0 is outside file range"));
+            .stderr(predicate::str::contains("Line 0 is outside diff range"));
 
         Ok(())
     }
@@ -731,13 +760,13 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1"])
+            .args(["test.txt", "1", "4"])
             .assert()
             .success();
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "2"])
+            .args(["test.txt", "2", "4"])
             .assert()
             .success();
 
@@ -765,11 +794,11 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["new_name.txt", "1"])
+            .args(["new_name.txt", "1", "2"])
             .assert()
             .success()
             .stdout(predicate::str::contains("-1: line 1"))
-            .stdout(predicate::str::contains("+1: line 1 modified"));
+            .stdout(predicate::str::contains("+2: line 1 modified"));
 
         assert_staged_contains(&dir, "-line 1")?;
         assert_staged_contains(&dir, "+line 1 modified")?;
@@ -785,12 +814,12 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1"])
+            .args(["test.txt", "1", "3"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged 2 line(s)"))
             .stdout(predicate::str::contains("-1: line 1"))
-            .stdout(predicate::str::contains("+1: line 1"));
+            .stdout(predicate::str::contains("+3: line 1"));
 
         assert_staged_contains(&dir, "-line 1")?;
         assert_staged_contains(&dir, "+line 1")?;
@@ -806,12 +835,12 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1"])
+            .args(["test.txt", "1", "2"])
             .assert()
             .success()
             .stdout(predicate::str::contains("Staged 2 line(s)"))
             .stdout(predicate::str::contains("-1: line 1"))
-            .stdout(predicate::str::contains("+1: line 1"));
+            .stdout(predicate::str::contains("+2: line 1"));
 
         assert_staged_contains(&dir, "-line 1")?;
         assert_staged_contains(&dir, "+line 1")?;
@@ -868,7 +897,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["a/b/c/d/e/test.txt", "1"])
+            .args(["a/b/c/d/e/test.txt", "1", "2"])
             .assert()
             .success();
 
@@ -915,7 +944,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["real.txt", "1"])
+            .args(["real.txt", "1", "2"])
             .assert()
             .success();
 
@@ -973,7 +1002,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["test.txt", "1"])
+            .args(["test.txt", "1", "2"])
             .assert()
             .success();
 
@@ -994,7 +1023,7 @@ mod tests {
             .assert()
             .failure()
             .stderr(predicate::str::contains(
-                "Line 999999 is outside file range (1-2)",
+                "Line 999999 is outside diff range",
             ));
 
         Ok(())
@@ -1008,7 +1037,7 @@ mod tests {
 
         cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
-            .args(["--dry-run", "test.txt", "1"])
+            .args(["--dry-run", "test.txt", "1", "2"])
             .assert()
             .success()
             .stdout(predicate::str::contains("-line 1"))

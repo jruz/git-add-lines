@@ -1,5 +1,3 @@
 /target
-.devenv*
 .direnv
-.pre-commit-config.yaml
 PLAN.md

@@ -195,7 +195,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "git-lines"
+name = "git-add-lines"
 version = "0.1.0"
 dependencies = [
  "assert_cmd",

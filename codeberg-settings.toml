@@ -34,7 +34,7 @@ is_archived = false
 name = "tool"
 
 [repository]
-name = "git-lines"
+name = "git-add-lines"
 owner = "jruz"
 topics = ["git", "cli", "rust"]
 
@@ -62,7 +62,7 @@ has_releases = true
 has_wiki = false
 ignore_whitespace_conflicts = false
 mirror_interval = ""
-name = "git-lines"
+name = "git-add-lines"
 private = false
 template = false
 website = ""

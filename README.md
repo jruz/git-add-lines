@@ -1,4 +1,4 @@
-# git-lines
+# git-add-lines
 
 Stage specific lines from modified files, independent of hunk boundaries.
 
@@ -11,7 +11,7 @@ cargo install --path .
 ## Usage
 
 ```bash
-git-lines [--dry-run] <file> <lines>...
+git-add-lines [--dry-run] <file> <lines>...
 ```
 
 Use `--dry-run` to preview the patch without staging.
@@ -21,7 +21,7 @@ Use `--dry-run` to preview the patch without staging.
 Stage lines 10, 15, and 20 from `src/main.rs`:
 
 ```bash
-git-lines src/main.rs 10 15 20
+git-add-lines src/main.rs 10 15 20
 ```
 
 Output:
@@ -35,7 +35,7 @@ Staged 3 line(s) from src/main.rs
 
 ## How It Works
 
-`git-lines` extracts the diff for a file, filters it to include only the specified line numbers, and stages the result using `git apply --cached`.
+`git-add-lines` extracts the diff for a file, filters it to include only the specified line numbers, and stages the result using `git apply --cached`.
 
 Line numbers are 1-indexed and correspond to the current state of the file (the "new" side of the diff).
 

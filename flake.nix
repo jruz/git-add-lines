@@ -42,7 +42,7 @@
 
           shellHook = ''
             echo ""
-            echo "  git-lines Development Shell"
+            echo "  git-add-lines Development Shell"
             echo "  ───────────────────────────"
             echo "  rustc $(rustc --version | cut -d' ' -f2)"
             echo "  just ${pkgs.just.version}"

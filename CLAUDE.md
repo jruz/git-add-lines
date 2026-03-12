@@ -1,4 +1,4 @@
-# git-lines
+# git-add-lines
 
 Rust CLI tool for staging specific lines from git diffs.
 

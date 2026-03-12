@@ -15,14 +15,14 @@ use crate::patch::{
 };
 
 #[derive(Parser)]
-#[command(name = "git-lines")]
+#[command(name = "git-add-lines")]
 #[command(version)]
 #[command(about = "Stage specific lines from a file")]
 #[command(long_about = "Stage specific lines from a file by line number.\n\n\
     Line numbers are 1-indexed and correspond to the current state of the file \
     (the \"new\" side of the diff). Only lines that are part of the unstaged diff \
     can be staged.")]
-#[command(after_help = "Examples:\n  git-lines src/main.rs 10 15 20    Stage lines 10, 15, and 20")]
+#[command(after_help = "Examples:\n  git-add-lines src/main.rs 10 15 20    Stage lines 10, 15, and 20")]
 struct Cli {
     #[arg(long, help = "Show patch without staging")]
     dry_run: bool,
@@ -202,7 +202,7 @@ fn run(cli: &Cli) -> Result<RunOutput> {
     }
 
     let mut patch_file = tempfile::Builder::new()
-        .prefix("git-lines-")
+        .prefix("git-add-lines-")
         .suffix(".patch")
         .tempfile()?;
     std::io::Write::write_all(&mut patch_file, patch_str.as_bytes())?;

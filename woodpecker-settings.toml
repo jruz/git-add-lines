@@ -1,5 +1,5 @@
 [repo]
-name = "jruz/git-lines"
+name = "jruz/git-add-lines"
 
 [secrets.codeberg_token]
 events = ["tag", "push"]

@@ -73,16 +73,16 @@ mod tests {
 
     #[test]
     fn version_flag() {
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .arg("--version")
             .assert()
             .success()
-            .stdout(predicate::str::contains("git-lines"));
+            .stdout(predicate::str::contains("git-add-lines"));
     }
 
     #[test]
     fn help_flag() {
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .arg("--help")
             .assert()
             .success()
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn no_arguments_shows_error() {
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .assert()
             .failure()
             .stderr(predicate::str::contains("required"));
@@ -103,7 +103,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
         modify_file(&dir, "test.txt", "line 1\nline 2 modified\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .arg("test.txt")
             .assert()
@@ -118,7 +118,7 @@ mod tests {
         let dir = setup_git_repo()?;
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -134,7 +134,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
         modify_file(&dir, "test.txt", "line 1\nline 2 modified\nline 3\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -150,7 +150,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
         modify_file(&dir, "test.txt", "line 1\nline 2 modified\nline 3\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "2"])
             .assert()
@@ -179,7 +179,7 @@ mod tests {
             "line 1 modified\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9 modified\nline 10\n",
         )?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1", "9"])
             .assert()
@@ -204,7 +204,7 @@ mod tests {
             "line 1 modified\nline 2 modified\nline 3\n",
         )?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1", "2"])
             .assert()
@@ -225,7 +225,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
         modify_file(&dir, "test.txt", "line 1\nnew line\nline 2\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "2"])
             .assert()
@@ -241,7 +241,7 @@ mod tests {
     fn file_not_in_repo_shows_error() -> TestResult {
         let dir = setup_git_repo()?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["nonexistent.txt", "1"])
             .assert()
@@ -257,7 +257,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
         modify_file(&dir, "test.txt", "line 1\nline 3\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "2"])
             .assert()
@@ -276,7 +276,7 @@ mod tests {
         let new_file = dir.path().join("new.txt");
         fs::write(&new_file, "line 1\nline 2\nline 3\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["new.txt", "1", "2"])
             .assert()
@@ -296,7 +296,7 @@ mod tests {
             "line 1 modified\nline 2 modified\nline 3 modified\nline 4\n",
         )?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "2"])
             .assert()
@@ -326,7 +326,7 @@ mod tests {
         let subdir = dir.path().join("subdir");
         fs::create_dir_all(&subdir)?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(&subdir)
             .args(["../test.txt", "2"])
             .assert()
@@ -344,7 +344,7 @@ mod tests {
         create_and_commit_file(&dir, "file with spaces.txt", "line 1\nline 2\n")?;
         modify_file(&dir, "file with spaces.txt", "line 1\nline 2 modified\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["file with spaces.txt", "2"])
             .assert()
@@ -362,7 +362,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2")?;
         modify_file(&dir, "test.txt", "line 1\nline 2 modified")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "2"])
             .assert()
@@ -380,7 +380,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
         modify_file(&dir, "test.txt", "line 1 modified\nline 2\nline 3\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -400,7 +400,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
         modify_file(&dir, "test.txt", "line 1\nline 2\nline 3 modified\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "3"])
             .assert()
@@ -420,7 +420,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
         modify_file(&dir, "test.txt", "line 1\n\nline 2\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "2"])
             .assert()
@@ -438,7 +438,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
         modify_file(&dir, "test.txt", "line 1\nline 2 modified\nline 3\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "2", "2", "2"])
             .assert()
@@ -461,7 +461,7 @@ mod tests {
             "special: $HOME `cmd` \"quotes\" 'single'\n",
         )?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -479,7 +479,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "short\n")?;
         modify_file(&dir, "test.txt", &format!("{long_line}\n"))?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -504,7 +504,7 @@ mod tests {
             "1 modified\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n",
         )?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -523,7 +523,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
         modify_file(&dir, "test.txt", "line 1\nnew line\nline 2\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "2"])
             .assert()
@@ -542,7 +542,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nto delete\nline 3\n")?;
         modify_file(&dir, "test.txt", "line 1\nline 3\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "2"])
             .assert()
@@ -565,7 +565,7 @@ mod tests {
             "line 1 modified\nline 2 modified\nline 3 modified\n",
         )?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "3", "1"])
             .assert()
@@ -591,7 +591,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "only line\n")?;
         modify_file(&dir, "test.txt", "only line modified\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -610,7 +610,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "no trailing space\n")?;
         modify_file(&dir, "test.txt", "no trailing space   \n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -627,7 +627,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "no tabs\n")?;
         modify_file(&dir, "test.txt", "\ttabbed\tline\t\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -644,7 +644,7 @@ mod tests {
         let file_path = dir.path().join("test.txt");
         fs::write(&file_path, "line 1\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -670,7 +670,7 @@ mod tests {
             vec![0x00, 0x01, 0x02, 0xFF, 0xFE, 0x89, 0x50, 0x4E, 0x47, 0x0D];
         fs::write(&file_path, &modified_binary)?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["binary.bin", "1"])
             .assert()
@@ -689,7 +689,7 @@ mod tests {
             "h\u{e9}llo w\u{f6}rld \u{65e5}\u{672c}\u{8a9e} emoji: \u{1f389}\n",
         )?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -709,7 +709,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
         modify_file(&dir, "test.txt", "line 1 modified\nline 2\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "0"])
             .assert()
@@ -729,13 +729,13 @@ mod tests {
             "line 1 modified\nline 2 modified\nline 3 modified\nline 4\n",
         )?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
             .success();
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "2"])
             .assert()
@@ -763,7 +763,7 @@ mod tests {
         run_git(&dir, &["mv", "old_name.txt", "new_name.txt"])?;
         modify_file(&dir, "new_name.txt", "line 1 modified\nline 2\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["new_name.txt", "1"])
             .assert()
@@ -783,7 +783,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1")?;
         modify_file(&dir, "test.txt", "line 1\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -804,7 +804,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\n")?;
         modify_file(&dir, "test.txt", "line 1")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -825,7 +825,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
         fs::remove_file(dir.path().join("test.txt"))?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1", "2"])
             .assert()
@@ -843,7 +843,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
         fs::remove_file(dir.path().join("test.txt"))?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -866,7 +866,7 @@ mod tests {
 
         fs::write(&file_path, "line 1 modified\nline 2\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["a/b/c/d/e/test.txt", "1"])
             .assert()
@@ -890,7 +890,7 @@ mod tests {
 
         modify_file(&dir, "real.txt", "line 1 modified\nline 2\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["link.txt", "1"])
             .assert()
@@ -913,7 +913,7 @@ mod tests {
 
         modify_file(&dir, "real.txt", "line 1 modified\nline 2\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["real.txt", "1"])
             .assert()
@@ -930,7 +930,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "")?;
         modify_file(&dir, "test.txt", "new content\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -947,7 +947,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "content\n")?;
         modify_file(&dir, "test.txt", "")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -971,7 +971,7 @@ mod tests {
 
         fs::write(&file_path, "line 1 modified\r\nline 2\r\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "1"])
             .assert()
@@ -988,7 +988,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
         modify_file(&dir, "test.txt", "line 1 modified\nline 2\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["test.txt", "999999"])
             .assert()
@@ -1006,7 +1006,7 @@ mod tests {
         create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
         modify_file(&dir, "test.txt", "line 1 modified\nline 2\n")?;
 
-        cargo_bin_cmd!("git-lines")
+        cargo_bin_cmd!("git-add-lines")
             .current_dir(dir.path())
             .args(["--dry-run", "test.txt", "1"])
             .assert()

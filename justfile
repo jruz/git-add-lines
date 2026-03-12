@@ -84,5 +84,5 @@ build-macos-cross:
     cp target/x86_64-apple-darwin/release/git-lines git-lines-macos-x86_64
     cp target/aarch64-apple-darwin/release/git-lines git-lines-macos-arm64
 
-release-upload tag:
-    ./scripts/release-upload.nu {{ tag }}
+release-upload TAG:
+    ./scripts/release-upload.nu {{ TAG }}

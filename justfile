@@ -68,21 +68,24 @@ check:
     just test
 
 build-linux:
-    cargo build --release
-    cp target/release/git-lines git-lines-linux-x86_64
+    rustup target add x86_64-unknown-linux-gnu
+    rustup target add aarch64-unknown-linux-gnu
+    cargo zigbuild --release --target x86_64-unknown-linux-gnu
+    cargo zigbuild --release --target aarch64-unknown-linux-gnu
+    cp target/x86_64-unknown-linux-gnu/release/git-lines \
+        git-lines-linux-x86_64
+    cp target/aarch64-unknown-linux-gnu/release/git-lines \
+        git-lines-linux-arm64
 
 build-macos:
-    rustup target add x86_64-apple-darwin aarch64-apple-darwin
-    cargo build --release --target x86_64-apple-darwin
-    cargo build --release --target aarch64-apple-darwin
-    cp target/x86_64-apple-darwin/release/git-lines git-lines-macos-x86_64
-    cp target/aarch64-apple-darwin/release/git-lines git-lines-macos-arm64
-
-build-macos-cross:
-    cargo build --release --target x86_64-apple-darwin
-    cargo build --release --target aarch64-apple-darwin
-    cp target/x86_64-apple-darwin/release/git-lines git-lines-macos-x86_64
-    cp target/aarch64-apple-darwin/release/git-lines git-lines-macos-arm64
+    rustup target add x86_64-apple-darwin
+    rustup target add aarch64-apple-darwin
+    cargo zigbuild --release --target x86_64-apple-darwin
+    cargo zigbuild --release --target aarch64-apple-darwin
+    cp target/x86_64-apple-darwin/release/git-lines \
+        git-lines-macos-x86_64
+    cp target/aarch64-apple-darwin/release/git-lines \
+        git-lines-macos-arm64
 
 release-upload TAG:
     ./scripts/release-upload.nu {{ TAG }}

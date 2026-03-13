@@ -101,7 +101,6 @@ def main [tag: string]: nothing -> nothing {
     "git-lines-linux-x86_64"
     "git-lines-macos-x86_64"
     "git-lines-macos-arm64"
-    "git-lines-windows-x86_64.exe"
 ]
     }
     print $"=== Release Upload: ($tag) ==="

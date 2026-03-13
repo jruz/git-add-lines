@@ -1,5 +1,6 @@
 mod error;
 mod patch;
+mod version;
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -16,7 +17,7 @@ use crate::patch::{
 
 #[derive(Parser)]
 #[command(name = "git-add-lines")]
-#[command(version)]
+#[command(version = version::clap_version())]
 #[command(about = "Stage specific lines from a file")]
 #[command(
     long_about = "Stage specific lines from a file by diff line number.\n\n\
@@ -32,7 +33,7 @@ struct Cli {
     dry_run: bool,
 
     #[arg(help = "File to stage lines from")]
-    file: PathBuf,
+    file: Option<PathBuf>,
 
     #[arg(help = "Diff line numbers to stage (1-indexed)")]
     lines: Vec<usize>,
@@ -46,7 +47,12 @@ struct RunOutput {
 fn main() {
     let cli = Cli::parse();
 
-    match run(&cli) {
+    let Some(file) = &cli.file else {
+        eprintln!("Error: file argument is required");
+        std::process::exit(1);
+    };
+
+    match run(file, &cli) {
         Ok(output) => {
             if let Some(patch) = output.patch {
                 print!("{patch}");
@@ -55,7 +61,7 @@ fn main() {
             println!(
                 "Staged {} line(s) from {}",
                 output.staged_lines.len(),
-                cli.file.display()
+                file.display()
             );
             for line in output.staged_lines {
                 let prefix = match line.kind {
@@ -126,12 +132,12 @@ fn validate_lines(
     Ok(())
 }
 
-fn run(cli: &Cli) -> Result<RunOutput> {
+fn run(file: &PathBuf, cli: &Cli) -> Result<RunOutput> {
     let repo_root = git_repo_root()?;
 
     let diff_output = Command::new("git")
         .args(["diff", "--no-color", "--"])
-        .arg(&cli.file)
+        .arg(file)
         .output()?;
 
     if !diff_output.status.success() {
@@ -143,14 +149,10 @@ fn run(cli: &Cli) -> Result<RunOutput> {
     let diff = String::from_utf8(diff_output.stdout)?;
 
     if diff.is_empty() {
-        if cli.file.exists() {
-            return Err(Error::NoUnstagedChanges {
-                file: cli.file.clone(),
-            });
+        if file.exists() {
+            return Err(Error::NoUnstagedChanges { file: file.clone() });
         }
-        return Err(Error::FileNotFound {
-            file: cli.file.clone(),
-        });
+        return Err(Error::FileNotFound { file: file.clone() });
     }
 
     let patch = patch_parse(&diff)?;

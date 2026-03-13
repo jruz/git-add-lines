@@ -15,6 +15,7 @@ cargo clippy
 - `src/main.rs` - CLI entry point using clap, orchestrates git diff and apply
 - `src/error.rs` - Custom error types using thiserror
 - `src/patch.rs` - Patch parsing and transformation logic
+- `build.rs` - Build script that embeds git revision at compile time
 
 ## How It Works
 

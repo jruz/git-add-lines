@@ -27,6 +27,7 @@
         default = pkgs.mkShell {
           packages = with pkgs; [
             (rust-bin.fromRustupToolchainFile ./rust-toolchain.toml)
+            bun
             cargo-nextest
             cargo-outdated
             cargo-watch
@@ -44,9 +45,8 @@
             echo "  git-lines Development Shell"
             echo "  ───────────────────────────"
             echo "  rustc $(rustc --version | cut -d' ' -f2)"
-            echo "  cargo $(cargo --version | cut -d' ' -f2)"
             echo "  just ${pkgs.just.version}"
-            echo "  taplo ${pkgs.taplo.version}"
+            echo "  bun ${pkgs.bun.version}"
             echo "  nushell ${pkgs.nushell.version}"
             echo ""
           '';

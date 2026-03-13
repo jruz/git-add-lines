@@ -67,25 +67,13 @@ check:
     just fmt
     just test
 
-build-linux:
-    rustup target add x86_64-unknown-linux-gnu
-    rustup target add aarch64-unknown-linux-gnu
-    cargo zigbuild --release --target x86_64-unknown-linux-gnu
-    cargo zigbuild --release --target aarch64-unknown-linux-gnu
-    cp target/x86_64-unknown-linux-gnu/release/git-lines \
-        git-lines-linux-x86_64
-    cp target/aarch64-unknown-linux-gnu/release/git-lines \
-        git-lines-linux-arm64
+release-build-linux:
+    scripts/release-build.sh unknown-linux-gnu x86_64
+    scripts/release-build.sh unknown-linux-gnu aarch64
 
-build-macos:
-    rustup target add x86_64-apple-darwin
-    rustup target add aarch64-apple-darwin
-    cargo zigbuild --release --target x86_64-apple-darwin
-    cargo zigbuild --release --target aarch64-apple-darwin
-    cp target/x86_64-apple-darwin/release/git-lines \
-        git-lines-macos-x86_64
-    cp target/aarch64-apple-darwin/release/git-lines \
-        git-lines-macos-arm64
+release-build-macos:
+    scripts/release-build.sh apple-darwin x86_64
+    scripts/release-build.sh apple-darwin aarch64
 
 release-upload TAG:
     bun scripts/release-upload.ts {{ TAG }}

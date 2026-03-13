@@ -88,7 +88,7 @@ build-macos:
         git-lines-macos-arm64
 
 release-upload TAG:
-    ./scripts/release-upload.nu {{ TAG }}
+    bun scripts/release-upload.ts {{ TAG }}
 
 release-delete TAG:
     bun scripts/release-delete.ts {{ TAG }}

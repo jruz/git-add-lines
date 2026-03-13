@@ -89,3 +89,6 @@ build-macos:
 
 release-upload TAG:
     ./scripts/release-upload.nu {{ TAG }}
+
+release-delete TAG:
+    bun scripts/release-delete.ts {{ TAG }}

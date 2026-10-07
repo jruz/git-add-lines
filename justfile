@@ -1,7 +1,9 @@
 install:
-    cargo install --path . --force
+    sandbox cargo install --path . --force
 
 check:
+    just sandbox-check
+    just nix-check
     just rust-check
 
 test:
@@ -14,15 +16,16 @@ watch:
     just rust-watch
 
 fix:
+    just nix-fix
     just rust-fix
 
-# ─────────────────────────────── rust ───────────────────────────────
+# ---------------- RUST
 
 rust-build:
-    cargo build --all-targets
+    sandbox cargo build --all-targets
 
 rust-cargo-check:
-    cargo check --all-targets
+    sandbox cargo check --all-targets
 
 rust-check:
     just rust-cargo-check
@@ -31,10 +34,10 @@ rust-check:
     just rust-test
 
 rust-clippy-check *ARGS='':
-    cargo clippy --all-targets {{ARGS}}
+    sandbox cargo clippy --all-targets {{ARGS}}
 
 rust-clippy-fix *ARGS='':
-    cargo clippy \
+    sandbox cargo clippy \
         --fix \
         --all-targets \
         --allow-dirty \
@@ -45,30 +48,42 @@ rust-fix:
     just rust-clippy-fix
 
 rust-fmt-check:
-    cargo fmt --all -- --check
+    sandbox cargo fmt --all -- --check
 
 rust-fmt-fix:
-    cargo fmt --all
+    sandbox cargo fmt --all
 
 rust-outdated:
-    cargo outdated
+    sandbox cargo outdated
 
 rust-test *FILTER='':
-    cargo nextest run \
+    sandbox cargo nextest run \
         --no-tests=pass \
         {{FILTER}}
 
 rust-run *ARGS='':
-    cargo run -- {{ARGS}}
+    sandbox cargo run -- {{ARGS}}
 
 rust-watch:
-    cargo watch --exec run
+    sandbox cargo watch --exec run
 
 rust-upgrade:
-    cargo upgrade --incompatible
-    cargo update
+    sandbox cargo upgrade --incompatible
+    sandbox cargo update
 
-# ─────────────────────────────── toml ───────────────────────────────
+# ---------------- NIX
+
+nix-check:
+    nixfmt --check flake.nix
+    statix check
+    deadnix --fail
+
+nix-fix:
+    nixfmt flake.nix
+    statix fix
+    deadnix --edit
+
+# ---------------- TOML
 
 toml-fmt-check:
     taplo format --check *.toml
@@ -76,23 +91,45 @@ toml-fmt-check:
 toml-fmt-fix:
     taplo format *.toml
 
-# ──────────────────────────────── ci ────────────────────────────────
+# ---------------- SANDBOX
+
+[positional-arguments]
+sandbox-check *EXTRA_ALLOWED:
+    just sandbox-isolation-check
+    just sandbox-allowlist-check "$@"
+    just sandbox-tmp-check
+    just sandbox-args-check
+
+sandbox-isolation-check:
+    sandbox bun scripts/sandbox-isolation-check.ts
+
+[positional-arguments]
+sandbox-allowlist-check *EXTRA_ALLOWED:
+    sandbox nu scripts/sandbox-isolation-check.nu "$@"
+
+sandbox-tmp-check:
+    nu scripts/sandbox-tmp-check.nu
+
+sandbox-args-check:
+    nu scripts/sandbox-args-check.nu
+
+# ---------------- CI
 
 ci-lint:
     woodpecker-cli lint .woodpecker/
 
-# ─────────────────────────────── release ────────────────────────────
+# ---------------- RELEASE
 
 release-build-linux:
-    scripts/release-build.sh unknown-linux-gnu x86_64
-    scripts/release-build.sh unknown-linux-gnu aarch64
+    sandbox bash scripts/release-build.sh unknown-linux-gnu x86_64
+    sandbox bash scripts/release-build.sh unknown-linux-gnu aarch64
 
 release-build-macos:
-    scripts/release-build.sh apple-darwin x86_64
-    scripts/release-build.sh apple-darwin aarch64
+    sandbox bash scripts/release-build.sh apple-darwin x86_64
+    sandbox bash scripts/release-build.sh apple-darwin aarch64
 
 release-upload TAG:
-    bun scripts/release-upload.ts {{ TAG }}
+    sandbox bun scripts/release-upload.ts {{ TAG }}
 
 release-delete TAG:
-    bun scripts/release-delete.ts {{ TAG }}
+    sandbox bun scripts/release-delete.ts {{ TAG }}

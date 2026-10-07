@@ -26,6 +26,7 @@ mod tests {
         run_git(&dir, &["init"])?;
         run_git(&dir, &["config", "user.email", "test@test.com"])?;
         run_git(&dir, &["config", "user.name", "Test User"])?;
+        run_git(&dir, &["config", "commit.gpgsign", "false"])?;
         Ok(dir)
     }
 

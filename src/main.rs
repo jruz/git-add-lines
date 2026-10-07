@@ -90,7 +90,9 @@ fn git_repo_root() -> Result<PathBuf> {
     }
 
     let root = String::from_utf8(output.stdout)?;
-    Ok(PathBuf::from(root.trim()))
+    let trimmed_root = root.trim();
+    let repo_root = PathBuf::from(trimmed_root);
+    Ok(repo_root)
 }
 
 fn validate_lines(
@@ -197,11 +199,13 @@ fn run(file: &PathBuf, cli: &Cli) -> Result<RunOutput> {
         .prefix("git-add-lines-")
         .suffix(".patch")
         .tempfile()?;
-    std::io::Write::write_all(&mut patch_file, patch_str.as_bytes())?;
+    let patch_bytes = patch_str.as_bytes();
+    std::io::Write::write_all(&mut patch_file, patch_bytes)?;
 
+    let patch_path = patch_file.path();
     let apply_output = Command::new("git")
         .args(["apply", "--cached"])
-        .arg(patch_file.path())
+        .arg(patch_path)
         .current_dir(&repo_root)
         .output()?;
 

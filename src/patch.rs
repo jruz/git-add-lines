@@ -215,7 +215,8 @@ pub fn patch_format_numbered(patch: &Patch) -> String {
     for hunk in &patch.hunks {
         result.push_str(&padding);
         result.push_str("  ");
-        result.push_str(&hunk_format_header_line(hunk));
+        let header = hunk_format_header_line(hunk);
+        result.push_str(&header);
         result.push('\n');
 
         for line in &hunk.body_lines {
@@ -250,7 +251,8 @@ pub fn patch_format_plain(patch: &Patch) -> String {
     }
 
     for hunk in &patch.hunks {
-        result.push_str(&hunk_format_header_line(hunk));
+        let header = hunk_format_header_line(hunk);
+        result.push_str(&header);
         result.push('\n');
 
         for line in &hunk.body_lines {
@@ -293,9 +295,11 @@ pub fn patch_parse(patch_str: &str) -> Result<Patch> {
             });
             current_hunk = hunks.last_mut();
         } else if let Some(hunk) = current_hunk.as_mut() {
-            hunk.body_lines.push(new_hunk_line(line)?);
+            let body_line = new_hunk_line(line)?;
+            hunk.body_lines.push(body_line);
         } else {
-            patch_header.push(line.to_string());
+            let header_line = line.to_string();
+            patch_header.push(header_line);
         }
     }
 
@@ -452,7 +456,8 @@ fn transform_hunk_lines(
                 && skipped_newline_message_index != Some(line_idx))
             || line.kind == PatchLineKind::Context
         {
-            new_lines.push(line.clone());
+            let selected_line = line.clone();
+            new_lines.push(selected_line);
             continue;
         }
 

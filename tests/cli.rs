@@ -80,6 +80,27 @@ mod tests {
         Ok(())
     }
 
+    fn assert_staged_excludes(dir: &TempDir, excluded: &str) -> TestResult {
+        let staged = get_staged_diff_content(dir)?;
+        if staged.contains(excluded) {
+            let message =
+                format!("expected staged diff not to contain '{excluded}'\n\nactual:\n{staged}");
+            let error = message.into();
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    fn assert_nothing_staged(dir: &TempDir) -> TestResult {
+        let staged = get_staged_diff_content(dir)?;
+        if !staged.is_empty() {
+            let message = format!("expected nothing staged\n\nactual:\n{staged}");
+            let error = message.into();
+            return Err(error);
+        }
+        Ok(())
+    }
+
     #[test]
     fn version_flag() {
         let expected_stdout = format!(
@@ -1140,6 +1161,192 @@ mod tests {
             .failure()
             .stderr(expected_stderr_1);
 
+        Ok(())
+    }
+
+    #[test]
+    fn stage_inclusive_range() -> TestResult {
+        let dir = setup_git_repo()?;
+        create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
+        modify_file(&dir, "test.txt", "line 1\nline 2 modified\nline 3\n")?;
+
+        let repo_path = dir.path();
+        let expected_stdout = predicate::str::contains("Staged 2 line(s)");
+        cargo_bin_cmd!("git-add-lines")
+            .current_dir(repo_path)
+            .args(["test.txt", "2-3"])
+            .assert()
+            .success()
+            .stdout(expected_stdout);
+
+        assert_staged_contains(&dir, "-line 2")?;
+        assert_staged_contains(&dir, "+line 2 modified")?;
+        Ok(())
+    }
+
+    #[test]
+    fn stage_mixed_overlapping_ranges_skips_context() -> TestResult {
+        let dir = setup_git_repo()?;
+        create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
+        modify_file(&dir, "test.txt", "line 1\nline 2 modified\nline 3\n")?;
+
+        let repo_path = dir.path();
+        let expected_stdout = predicate::str::contains("Staged 2 line(s)");
+        cargo_bin_cmd!("git-add-lines")
+            .current_dir(repo_path)
+            .args(["test.txt", "1-2", "2-4", "3"])
+            .assert()
+            .success()
+            .stdout(expected_stdout);
+
+        assert_staged_contains(&dir, "-line 2")?;
+        assert_staged_contains(&dir, "+line 2 modified")?;
+        Ok(())
+    }
+
+    #[test]
+    fn stage_range_across_hunks() -> TestResult {
+        let dir = setup_git_repo()?;
+        create_and_commit_file(
+            &dir,
+            "test.txt",
+            "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n",
+        )?;
+        modify_file(
+            &dir,
+            "test.txt",
+            "line 1 modified\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9 modified\nline 10\n",
+        )?;
+
+        let repo_path = dir.path();
+        let expected_stdout = predicate::str::contains("Staged 4 line(s)");
+        cargo_bin_cmd!("git-add-lines")
+            .current_dir(repo_path)
+            .args(["test.txt", "1-10"])
+            .assert()
+            .success()
+            .stdout(expected_stdout);
+
+        assert_staged_contains(&dir, "-line 1")?;
+        assert_staged_contains(&dir, "+line 1 modified")?;
+        assert_staged_contains(&dir, "-line 9")?;
+        assert_staged_contains(&dir, "+line 9 modified")?;
+        Ok(())
+    }
+
+    #[test]
+    fn stage_partial_range_leaves_other_changes_unstaged() -> TestResult {
+        let dir = setup_git_repo()?;
+        create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
+        modify_file(
+            &dir,
+            "test.txt",
+            "line 1 modified\nline 2 modified\nline 3 modified\n",
+        )?;
+
+        let repo_path = dir.path();
+        let expected_stdout = predicate::str::contains("Staged 2 line(s)");
+        cargo_bin_cmd!("git-add-lines")
+            .current_dir(repo_path)
+            .args(["test.txt", "4-5"])
+            .assert()
+            .success()
+            .stdout(expected_stdout);
+
+        assert_staged_contains(&dir, "+line 1 modified")?;
+        assert_staged_contains(&dir, "+line 2 modified")?;
+        assert_staged_excludes(&dir, "line 3 modified")?;
+        assert_staged_excludes(&dir, "-line 1")?;
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_selection_does_not_stage_valid_lines() -> TestResult {
+        let dir = setup_git_repo()?;
+        create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
+        modify_file(&dir, "test.txt", "line 1\nline 2 modified\nline 3\n")?;
+
+        for (selection, message) in [
+            ("1", "Line 1 is not a changed line"),
+            ("0", "Line 0 is outside diff range"),
+            ("999999", "Line 999999 is outside diff range"),
+            ("1-999999999", "Line 999999999 is outside diff range"),
+            ("0-3", "Line 0 is outside diff range"),
+            ("3-2", "Range 3-2 is reversed"),
+            ("2-", "Invalid selection"),
+            ("2-3-4", "Invalid selection"),
+        ] {
+            let repo_path = dir.path();
+            let expected_stderr = predicate::str::contains(message);
+            cargo_bin_cmd!("git-add-lines")
+                .current_dir(repo_path)
+                .args(["test.txt", "2", selection])
+                .assert()
+                .failure()
+                .stderr(expected_stderr);
+        }
+
+        assert_nothing_staged(&dir)?;
+        Ok(())
+    }
+
+    #[test]
+    fn context_only_range_shows_error() -> TestResult {
+        let dir = setup_git_repo()?;
+        create_and_commit_file(&dir, "test.txt", "line 1\nline 2\nline 3\n")?;
+        modify_file(&dir, "test.txt", "line 1\nline 2 modified\nline 3\n")?;
+
+        let repo_path = dir.path();
+        let expected_stderr = predicate::str::contains("No matching lines");
+        cargo_bin_cmd!("git-add-lines")
+            .current_dir(repo_path)
+            .args(["test.txt", "1-1"])
+            .assert()
+            .failure()
+            .stderr(expected_stderr);
+
+        assert_nothing_staged(&dir)?;
+        Ok(())
+    }
+
+    #[test]
+    fn range_skips_newline_markers() -> TestResult {
+        let dir = setup_git_repo()?;
+        create_and_commit_file(&dir, "test.txt", "line 1\nline 2")?;
+        modify_file(&dir, "test.txt", "line 1\nline 2 modified")?;
+
+        let repo_path = dir.path();
+        let expected_stdout = predicate::str::contains("Staged 2 line(s)");
+        cargo_bin_cmd!("git-add-lines")
+            .current_dir(repo_path)
+            .args(["test.txt", "1-5"])
+            .assert()
+            .success()
+            .stdout(expected_stdout);
+
+        assert_staged_contains(&dir, "-line 2")?;
+        assert_staged_contains(&dir, "+line 2 modified")?;
+        Ok(())
+    }
+
+    #[test]
+    fn dry_run_range_shows_patch_without_staging() -> TestResult {
+        let dir = setup_git_repo()?;
+        create_and_commit_file(&dir, "test.txt", "line 1\nline 2\n")?;
+        modify_file(&dir, "test.txt", "line 1 modified\nline 2\n")?;
+
+        let repo_path = dir.path();
+        let expected_stdout_1 = predicate::str::contains("-line 1");
+        let expected_stdout_2 = predicate::str::contains("+line 1 modified");
+        cargo_bin_cmd!("git-add-lines")
+            .current_dir(repo_path)
+            .args(["--dry-run", "test.txt", "1-3"])
+            .assert()
+            .success()
+            .stdout(expected_stdout_1)
+            .stdout(expected_stdout_2);
+
+        assert_nothing_staged(&dir)?;
         Ok(())
     }
 

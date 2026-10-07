@@ -1,8 +1,8 @@
 mod error;
 mod patch;
+mod selection;
 mod version;
 
-use std::collections::HashSet;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -23,11 +23,13 @@ use crate::patch::{
     long_about = "Stage specific lines from a file by diff line number.\n\n\
     Run with just a filename to see the numbered diff. \
     Line numbers are 1-indexed positions within the diff body. \
-    Only changed lines (additions and deletions) can be staged."
+    Only changed lines (additions and deletions) can be staged. \
+    Ranges are inclusive and skip unchanged lines."
 )]
 #[command(after_help = "Examples:\n  \
     git-add-lines src/main.rs          Show numbered diff\n  \
-    git-add-lines src/main.rs 2 3 5    Stage diff lines 2, 3, and 5")]
+    git-add-lines src/main.rs 2 3 5    Stage diff lines 2, 3, and 5\n  \
+    git-add-lines src/main.rs 2-5 8    Stage changed diff lines 2 through 5 and line 8")]
 struct Cli {
     #[arg(long, help = "Show patch without staging")]
     dry_run: bool,
@@ -35,8 +37,11 @@ struct Cli {
     #[arg(help = "File to stage lines from")]
     file: Option<PathBuf>,
 
-    #[arg(help = "Diff line numbers to stage (1-indexed)")]
-    lines: Vec<usize>,
+    #[arg(
+        help = "Diff line numbers or inclusive ranges to stage (1-indexed, e.g. 2-5)",
+        value_parser = selection::parse
+    )]
+    lines: Vec<selection::LineSelection>,
 }
 
 struct RunOutput {
@@ -95,45 +100,6 @@ fn git_repo_root() -> Result<PathBuf> {
     Ok(repo_root)
 }
 
-fn validate_lines(
-    lines: &[usize],
-    total_diff_lines: usize,
-    diffable_lines: &HashSet<usize>,
-) -> Result<()> {
-    let mut lines_outside_range: Vec<usize> = Vec::new();
-    let mut lines_not_changed: Vec<usize> = Vec::new();
-
-    for &line in lines {
-        if line == 0 || line > total_diff_lines {
-            lines_outside_range.push(line);
-        } else if diffable_lines.contains(&line) {
-        } else {
-            lines_not_changed.push(line);
-        }
-    }
-
-    let has_valid_lines = lines
-        .iter()
-        .any(|line| !lines_outside_range.contains(line) && !lines_not_changed.contains(line));
-
-    if (!lines_outside_range.is_empty() || !lines_not_changed.is_empty()) && !has_valid_lines {
-        let mut errors: Vec<String> = Vec::new();
-        for line in &lines_outside_range {
-            errors.push(format!(
-                "Line {line} is outside diff range (1-{total_diff_lines})"
-            ));
-        }
-        for line in &lines_not_changed {
-            errors.push(format!("Line {line} is not a changed line in the diff"));
-        }
-        return Err(Error::InvalidLines {
-            message: errors.join("\n"),
-        });
-    }
-
-    Ok(())
-}
-
 fn run(file: &PathBuf, cli: &Cli) -> Result<RunOutput> {
     let repo_root = git_repo_root()?;
 
@@ -170,9 +136,7 @@ fn run(file: &PathBuf, cli: &Cli) -> Result<RunOutput> {
     let diffable_lines = patch_diffable_lines(&patch);
     let total_diff_lines = patch_diff_line_count(&patch);
 
-    validate_lines(&cli.lines, total_diff_lines, &diffable_lines)?;
-
-    let selected_lines: HashSet<usize> = cli.lines.iter().copied().collect();
+    let selected_lines = selection::resolve(&cli.lines, total_diff_lines, &diffable_lines)?;
     let patch_indices = patch_diff_lines_to_patch_indices(&patch, &selected_lines)?;
 
     let transformed = patch_transform(

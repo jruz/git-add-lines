@@ -17,9 +17,6 @@ pub enum Error {
     #[error("Invalid hunk header: {header}")]
     InvalidHunkHeader { header: String },
 
-    #[error("{message}")]
-    InvalidLines { message: String },
-
     #[error("Invalid patch line prefix '{prefix}': {line}")]
     InvalidPatchLine { prefix: char, line: String },
 
@@ -40,6 +37,9 @@ pub enum Error {
 
     #[error(transparent)]
     Regex(#[from] regex::Error),
+
+    #[error(transparent)]
+    Selection(#[from] crate::selection::Error),
 
     #[error(transparent)]
     Utf8(#[from] std::string::FromUtf8Error),

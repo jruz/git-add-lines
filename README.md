@@ -12,7 +12,7 @@ cargo install --path .
 
 ```bash
 git-add-lines <file>            # Show numbered diff
-git-add-lines <file> <lines>... # Stage specific diff lines
+git-add-lines <file> <lines>... # Stage specific diff lines or inclusive ranges
 git-add-lines --dry-run <file> <lines>...  # Preview patch without staging
 ```
 
@@ -43,6 +43,20 @@ Staged 2 line(s) from src/main.rs
   -2: line 2
   +3: line 2 modified
 ```
+
+### Ranges
+
+```bash
+git-add-lines src/main.rs 2-5
+git-add-lines src/main.rs 2-5 8 12-15
+```
+
+- Ranges include both endpoints.
+- Context lines inside ranges are skipped.
+- Overlapping selections are staged once.
+- Invalid selections fail without staging anything.
+- Explicit line numbers must refer to changed lines.
+- Selections containing no changed lines fail.
 
 ## How It Works
 

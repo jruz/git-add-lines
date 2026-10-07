@@ -6,10 +6,10 @@ name = "git-add-lines"
 version = "0.3.0"
 
 [dependencies]
-clap = { version = "4.5.57", features = ["derive"] }
-regex = "1.12.3"
-tempfile = "3.24.0"
-thiserror = "2.0.18"
+clap = { version = "4.6.7", features = ["derive"] }
+regex = "1.13.1"
+tempfile = "3.27.0"
+thiserror = "2.0.21"
 
 [lints.rust]
 future_incompatible = "forbid"
@@ -64,6 +64,6 @@ codegen-units = 1
 lto = true
 
 [dev-dependencies]
-assert_cmd = "2.1.2"
-predicates = "3.1.3"
-tempfile = "3.24.0"
+assert_cmd = "2.2.2"
+predicates = "3.1.4"
+tempfile = "3.27.0"

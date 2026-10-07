@@ -1,9 +1,18 @@
 install:
-    sandbox cargo install --path . --force
+    sandbox cargo install \
+        --path . \
+        --locked \
+        --force \
+        --root target/install
+    install \
+        --mode=755 \
+        target/install/bin/git-add-lines \
+        "$HOME/.cargo/bin/git-add-lines"
 
 check:
     just sandbox-check
     just nix-check
+    just nu-check
     just rust-check
 
 test:
@@ -113,6 +122,18 @@ sandbox-tmp-check:
 sandbox-args-check:
     nu scripts/sandbox-args-check.nu
 
+# ---------------- NUSHELL
+
+[working-directory: 'scripts']
+nu-check:
+    #!/usr/bin/env nu
+    for file in (glob *.nu) {
+        if not (nu-check --debug $file) {
+            exit 1
+        }
+    }
+    ^nu-lint --config ../nu-lint.toml
+
 # ---------------- CI
 
 ci-lint:
@@ -120,13 +141,19 @@ ci-lint:
 
 # ---------------- RELEASE
 
+release-build OS ARCH:
+    nu scripts/release-build.nu {{ OS }} {{ ARCH }}
+
 release-build-linux:
-    sandbox bash scripts/release-build.sh unknown-linux-gnu x86_64
-    sandbox bash scripts/release-build.sh unknown-linux-gnu aarch64
+    just release-build unknown-linux-gnu x86_64
+    just release-build unknown-linux-gnu aarch64
 
 release-build-macos:
-    sandbox bash scripts/release-build.sh apple-darwin x86_64
-    sandbox bash scripts/release-build.sh apple-darwin aarch64
+    just release-build apple-darwin x86_64
+    just release-build apple-darwin aarch64
+
+release-bump VERSION:
+    nu scripts/release-bump.nu {{ VERSION }}
 
 release-upload TAG:
     sandbox bun scripts/release-upload.ts {{ TAG }}

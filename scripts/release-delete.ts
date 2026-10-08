@@ -28,17 +28,6 @@ const repoFromRemote = async (): Promise<string> => {
   return match[1];
 };
 
-const deleteLocalTag = async (tag: string): Promise<void> => {
-  const list = await run(["git", "tag", "--list", tag]);
-  if (list.stdout === "") {
-    log.info(`local tag ${tag} not found, skipping`);
-    return;
-  }
-  const result = await run(["git", "tag", "--delete", tag]);
-  if (!result.ok) throw new Error(`git tag --delete ${tag} failed`);
-  log.info(`deleted local tag ${tag}`);
-};
-
 const deleteRemoteTag = async (
   tag: string,
   token: string,
@@ -128,7 +117,6 @@ const main = async () => {
     log.info(`deleted release ${tag} (id: ${releaseId})`);
   }
 
-  await deleteLocalTag(tag);
   await deleteRemoteTag(tag, token, repo);
 };
 

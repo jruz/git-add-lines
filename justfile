@@ -5,6 +5,10 @@ install:
         --force \
         --root target/install
     install \
+        --directory \
+        --mode=755 \
+        "$HOME/.cargo/bin"
+    install \
         --mode=755 \
         target/install/bin/git-add-lines \
         "$HOME/.cargo/bin/git-add-lines"
@@ -141,16 +145,11 @@ ci-lint:
 
 # ---------------- RELEASE
 
-release-build OS ARCH:
-    nu scripts/release-build.nu {{ OS }} {{ ARCH }}
+release-build TARGET:
+    nu scripts/release-build.nu {{ TARGET }}
 
-release-build-linux:
-    just release-build unknown-linux-gnu x86_64
-    just release-build unknown-linux-gnu aarch64
-
-release-build-macos:
-    just release-build apple-darwin x86_64
-    just release-build apple-darwin aarch64
+release-build-all:
+    nu scripts/release-build.nu all
 
 release-bump VERSION:
     nu scripts/release-bump.nu {{ VERSION }}
@@ -159,4 +158,5 @@ release-upload TAG:
     sandbox bun scripts/release-upload.ts {{ TAG }}
 
 release-delete TAG:
+    git tag --delete {{ TAG }}
     sandbox bun scripts/release-delete.ts {{ TAG }}

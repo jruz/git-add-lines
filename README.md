@@ -64,6 +64,16 @@ git-add-lines src/main.rs 2-5 8 12-15
 
 Line numbers are 1-indexed positions within the diff body. Only changed lines (additions and deletions) can be staged.
 
+## Release Builds
+
+`just release-build-all` builds all targets in `scripts/release-build.nu` using rootless Podman. Intel macOS is included.
+
+`just release-build x86_64-unknown-linux-musl` builds only the specified target.
+
+Linux release binaries use static musl linking to avoid depending on the host's glibc version.
+
+Toolchains and build caches persist in named volumes derived from the Git origin repository name. Target caches are isolated by compiler and container image. CI uses the same build recipe in `.woodpecker/release.yml`.
+
 ## License
 
 [0BSD](LICENSE)

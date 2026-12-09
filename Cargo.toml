@@ -3,7 +3,7 @@ description = "Stage specific lines from a file by diff line number"
 edition = "2024"
 license = "EUPL-1.2+"
 name = "git-add-lines"
-version = "0.3.0"
+version = "0.4.0"
 
 [dependencies]
 clap = { version = "4.6.7", features = ["derive"] }

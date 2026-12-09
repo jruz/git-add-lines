@@ -1,0 +1,21 @@
+{
+  "version": "0.4.0",
+  "platforms": {
+    "x86_64-linux": {
+      "asset": "git-add-lines-unknown-linux-musl-x86_64",
+      "hash": "sha256-hEXU0E8nBkLhFDRgmkPRJiKr96WG3WNV17rHnWPQEY0="
+    },
+    "aarch64-linux": {
+      "asset": "git-add-lines-unknown-linux-musl-aarch64",
+      "hash": "sha256-SBxgbIf3RKpm7NGeWcCxzVVNGUI01G8wDG4JQ1lqne4="
+    },
+    "x86_64-darwin": {
+      "asset": "git-add-lines-apple-darwin-x86_64",
+      "hash": "sha256-b5P28fv9II63LEskj9QasWxDMTsPivYOx4ay3a68Lzo="
+    },
+    "aarch64-darwin": {
+      "asset": "git-add-lines-apple-darwin-aarch64",
+      "hash": "sha256-VmbZ1nzX26mAVBPejyrrIbyK7l+7az5RQpIvmn3SPrI="
+    }
+  }
+}

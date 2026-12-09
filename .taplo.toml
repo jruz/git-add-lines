@@ -1,4 +1,0 @@
-exclude = [".devenv/**", ".direnv/**"]
-
-[formatting]
-reorder_keys = true

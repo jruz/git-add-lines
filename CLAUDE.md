@@ -2,26 +2,34 @@
 
 Rust CLI tool for staging specific lines from git diffs.
 
-## Build & Test
-
-```bash
-cargo build
-cargo test
-cargo clippy
-```
-
 ## Architecture
 
-- `src/main.rs` - CLI entry point using clap, orchestrates git diff and apply
-- `src/error.rs` - Custom error types using thiserror
-- `src/patch.rs` - Patch parsing and transformation logic
-- `build.rs` - Build script that embeds git revision at compile time
+- `src/main.rs`: entrypoint, argument parsing, and command dispatch.
+- `src/commands/add.rs`: default command that shows or stages diff lines.
+- `src/commands/version.rs`: version metadata and the version command.
+- `src/core/stage.rs`: orchestrates diff, selection, transform, and apply.
+- `src/core/git.rs`: runs `git diff` and `git apply --cached`.
+- `src/core/patch.rs`: patch parsing and transformation.
+- `src/core/selection.rs`: line and range selection parsing.
+- `src/utils/`: small generic helpers.
+- `build.rs`: Git revision and build timestamp.
+- `tests/commands/`: tests that run the binary, one file per command.
 
-## How It Works
+## Layers
 
-1. Runs `git diff` on the specified file
-2. Parses the diff into hunks and lines
-3. If no line numbers given, displays the numbered diff
-4. Maps user-provided diff line numbers (1-indexed body positions) to patch indices
-5. Transforms the patch to include only selected lines
-6. Pipes the transformed patch to `git apply --cached`
+- `main.rs` calls `commands` and `utils`.
+- `commands` calls `core` and `utils`.
+- `core` calls `libs` and `utils`.
+- `just rust::architecture-check` enforces these rules.
+
+## Development
+
+- `just check` verifies formatting and lint rules.
+- `just test` runs the test suite.
+- `just tools::check` validates configuration.
+- Run `slop-detector` after changes.
+
+## Release
+
+- `just release bump <patch|minor|major>` starts a Woodpecker release.
+- `just release delete <tag>` deletes a published release and its tag.

@@ -1,5 +1,4 @@
-#!/usr/bin/env nu
-
-if "SKIP_HOOKS" not-in $env {
-    just check
-}
+#!/bin/sh
+set -eu
+just check
+just test

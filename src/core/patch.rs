@@ -2,10 +2,31 @@ use std::collections::HashSet;
 
 use regex::Regex;
 
-use crate::error::{Error, Result};
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Hunk index {index} not found in patch with {count} hunks")]
+    HunkNotFound { index: usize, count: usize },
+
+    #[error("Invalid hunk header: {header}")]
+    InvalidHunkHeader { header: String },
+
+    #[error("Invalid patch line prefix '{prefix}': {line}")]
+    InvalidLine { prefix: char, line: String },
+
+    #[error("Invalid patch offset: {message}")]
+    InvalidPatchOffset { message: String },
+
+    #[error(transparent)]
+    ParseInt(#[from] std::num::ParseIntError),
+
+    #[error(transparent)]
+    Regex(#[from] regex::Error),
+}
+
+type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PatchLineKind {
+pub enum LineKind {
     Addition,
     Context,
     Deletion,
@@ -13,14 +34,14 @@ pub enum PatchLineKind {
 }
 
 #[derive(Debug, Clone)]
-pub struct PatchLine {
+pub struct Line {
     pub content: String,
-    pub kind: PatchLineKind,
+    pub kind: LineKind,
 }
 
 #[derive(Debug, Clone)]
 struct Hunk {
-    body_lines: Vec<PatchLine>,
+    body_lines: Vec<Line>,
     header_context: String,
     new_start: usize,
     old_start: usize,
@@ -51,7 +72,7 @@ pub struct TransformOpts {
 fn hunk_contains_changes(hunk: &Hunk) -> bool {
     hunk.body_lines
         .iter()
-        .any(|line| matches!(line.kind, PatchLineKind::Addition | PatchLineKind::Deletion))
+        .any(|line| matches!(line.kind, LineKind::Addition | LineKind::Deletion))
 }
 
 fn hunk_format_header_line(hunk: &Hunk) -> String {
@@ -82,44 +103,44 @@ fn hunk_line_count(hunk: &Hunk) -> usize {
 fn hunk_new_length(hunk: &Hunk) -> usize {
     hunk.body_lines
         .iter()
-        .filter(|line| matches!(line.kind, PatchLineKind::Context | PatchLineKind::Addition))
+        .filter(|line| matches!(line.kind, LineKind::Context | LineKind::Addition))
         .count()
 }
 
 fn hunk_old_length(hunk: &Hunk) -> usize {
     hunk.body_lines
         .iter()
-        .filter(|line| matches!(line.kind, PatchLineKind::Context | PatchLineKind::Deletion))
+        .filter(|line| matches!(line.kind, LineKind::Context | LineKind::Deletion))
         .count()
 }
 
-fn new_hunk_line(line: &str) -> Result<PatchLine> {
+fn new_hunk_line(line: &str) -> Result<Line> {
     if line.is_empty() {
-        return Ok(PatchLine {
+        return Ok(Line {
             content: String::new(),
-            kind: PatchLineKind::Context,
+            kind: LineKind::Context,
         });
     }
 
-    let first_char = line.chars().next().ok_or_else(|| Error::InvalidPatchLine {
+    let first_char = line.chars().next().ok_or_else(|| Error::InvalidLine {
         prefix: '?',
         line: line.to_string(),
     })?;
 
     let kind = match first_char {
-        '+' => PatchLineKind::Addition,
-        '-' => PatchLineKind::Deletion,
-        '\\' => PatchLineKind::NewlineMessage,
-        ' ' => PatchLineKind::Context,
+        '+' => LineKind::Addition,
+        '-' => LineKind::Deletion,
+        '\\' => LineKind::NewlineMessage,
+        ' ' => LineKind::Context,
         other => {
-            return Err(Error::InvalidPatchLine {
+            return Err(Error::InvalidLine {
                 prefix: other,
                 line: line.to_string(),
             });
         }
     };
 
-    Ok(PatchLine {
+    Ok(Line {
         content: line.to_string(),
         kind,
     })
@@ -163,18 +184,18 @@ fn patch_contains_changes(patch: &Patch) -> bool {
     patch.hunks.iter().any(hunk_contains_changes)
 }
 
-pub fn patch_diff_line_count(patch: &Patch) -> usize {
+pub fn diff_line_count(patch: &Patch) -> usize {
     patch.hunks.iter().map(|hunk| hunk.body_lines.len()).sum()
 }
 
-pub fn patch_diffable_lines(patch: &Patch) -> HashSet<usize> {
+pub fn diffable_lines(patch: &Patch) -> HashSet<usize> {
     let mut diffable_lines = HashSet::new();
     let mut diff_line = 0;
 
     for hunk in &patch.hunks {
         for line in &hunk.body_lines {
             diff_line += 1;
-            if matches!(line.kind, PatchLineKind::Addition | PatchLineKind::Deletion) {
+            if matches!(line.kind, LineKind::Addition | LineKind::Deletion) {
                 diffable_lines.insert(diff_line);
             }
         }
@@ -183,7 +204,7 @@ pub fn patch_diffable_lines(patch: &Patch) -> HashSet<usize> {
     diffable_lines
 }
 
-pub fn patch_diff_lines_to_patch_indices(
+pub fn diff_lines_to_patch_indices(
     patch: &Patch,
     diff_lines: &HashSet<usize>,
 ) -> Result<HashSet<usize>> {
@@ -205,8 +226,8 @@ pub fn patch_diff_lines_to_patch_indices(
     Ok(patch_indices)
 }
 
-pub fn patch_format_numbered(patch: &Patch) -> String {
-    let total_lines = patch_diff_line_count(patch);
+pub fn format_numbered(patch: &Patch) -> String {
+    let total_lines = diff_line_count(patch);
     let width = total_lines.to_string().len();
     let padding = " ".repeat(width);
     let mut result = String::new();
@@ -221,7 +242,7 @@ pub fn patch_format_numbered(patch: &Patch) -> String {
 
         for line in &hunk.body_lines {
             diff_line += 1_usize;
-            let is_changed = matches!(line.kind, PatchLineKind::Addition | PatchLineKind::Deletion);
+            let is_changed = matches!(line.kind, LineKind::Addition | LineKind::Deletion);
 
             if is_changed {
                 let num = format!("{diff_line:>width$}");
@@ -238,7 +259,7 @@ pub fn patch_format_numbered(patch: &Patch) -> String {
     result
 }
 
-pub fn patch_format_plain(patch: &Patch) -> String {
+pub fn format_plain(patch: &Patch) -> String {
     if !patch_contains_changes(patch) {
         return String::new();
     }
@@ -276,7 +297,7 @@ fn patch_hunk_start_idx(patch: &Patch, hunk_index: usize) -> Result<usize> {
     Ok(result)
 }
 
-pub fn patch_parse(patch_str: &str) -> Result<Patch> {
+pub fn parse(patch_str: &str) -> Result<Patch> {
     let lines: Vec<&str> = patch_str.trim_end_matches('\n').split('\n').collect();
 
     let mut hunks: Vec<Hunk> = Vec::new();
@@ -309,7 +330,7 @@ pub fn patch_parse(patch_str: &str) -> Result<Patch> {
     })
 }
 
-pub fn patch_staged_lines(patch: &Patch, selected_diff_lines: &HashSet<usize>) -> Vec<StagedLine> {
+pub fn staged_lines(patch: &Patch, selected_diff_lines: &HashSet<usize>) -> Vec<StagedLine> {
     let mut result = Vec::new();
     let mut diff_line = 0;
 
@@ -320,21 +341,21 @@ pub fn patch_staged_lines(patch: &Patch, selected_diff_lines: &HashSet<usize>) -
                 continue;
             }
             match line.kind {
-                PatchLineKind::Addition => {
+                LineKind::Addition => {
                     result.push(StagedLine {
                         content: line.content.chars().skip(1).collect(),
                         line_number: diff_line,
                         kind: StagedLineKind::Addition,
                     });
                 }
-                PatchLineKind::Deletion => {
+                LineKind::Deletion => {
                     result.push(StagedLine {
                         content: line.content.chars().skip(1).collect(),
                         line_number: diff_line,
                         kind: StagedLineKind::Deletion,
                     });
                 }
-                PatchLineKind::Context | PatchLineKind::NewlineMessage => {}
+                LineKind::Context | LineKind::NewlineMessage => {}
             }
         }
     }
@@ -342,18 +363,18 @@ pub fn patch_staged_lines(patch: &Patch, selected_diff_lines: &HashSet<usize>) -
     result
 }
 
-pub fn patch_transform(patch: &Patch, opts: &TransformOpts) -> Result<Patch> {
-    let header = patch_transform_header(patch);
-    let hunks = patch_transform_hunks(patch, opts)?;
+pub fn transform(patch: &Patch, opts: &TransformOpts) -> Result<Patch> {
+    let header = transform_header(patch);
+    let hunks = transform_hunks(patch, opts)?;
 
     Ok(Patch { header, hunks })
 }
 
-fn patch_transform_header(patch: &Patch) -> Vec<String> {
+fn transform_header(patch: &Patch) -> Vec<String> {
     patch.header.clone()
 }
 
-fn patch_transform_hunks(patch: &Patch, opts: &TransformOpts) -> Result<Vec<Hunk>> {
+fn transform_hunks(patch: &Patch, opts: &TransformOpts) -> Result<Vec<Hunk>> {
     let mut new_hunks: Vec<Hunk> = Vec::new();
     let mut start_offset: isize = 0;
 
@@ -391,18 +412,18 @@ fn transform_hunk(
 }
 
 fn transform_hunk_header(
-    new_body_lines: &[PatchLine],
+    new_body_lines: &[Line],
     old_start: usize,
     start_offset: isize,
 ) -> Result<(usize, isize)> {
     let old_length = new_body_lines
         .iter()
-        .filter(|line| matches!(line.kind, PatchLineKind::Context | PatchLineKind::Deletion))
+        .filter(|line| matches!(line.kind, LineKind::Context | LineKind::Deletion))
         .count();
 
     let new_length = new_body_lines
         .iter()
-        .filter(|line| matches!(line.kind, PatchLineKind::Context | PatchLineKind::Addition))
+        .filter(|line| matches!(line.kind, LineKind::Context | LineKind::Addition))
         .count();
 
     let new_start_offset: isize = if old_length == 0 {
@@ -434,13 +455,9 @@ fn transform_hunk_header(
     Ok((new_start, final_offset))
 }
 
-fn transform_hunk_lines(
-    hunk: &Hunk,
-    first_line_idx: usize,
-    opts: &TransformOpts,
-) -> Vec<PatchLine> {
+fn transform_hunk_lines(hunk: &Hunk, first_line_idx: usize, opts: &TransformOpts) -> Vec<Line> {
     let mut skipped_newline_message_index: Option<usize> = None;
-    let mut new_lines: Vec<PatchLine> = Vec::new();
+    let mut new_lines: Vec<Line> = Vec::new();
 
     for (idx, line) in hunk.body_lines.iter().enumerate() {
         let line_idx = idx + first_line_idx + 1;
@@ -452,25 +469,25 @@ fn transform_hunk_lines(
         let is_line_selected = opts.included_line_indices.contains(&line_idx);
 
         if is_line_selected
-            || (line.kind == PatchLineKind::NewlineMessage
+            || (line.kind == LineKind::NewlineMessage
                 && skipped_newline_message_index != Some(line_idx))
-            || line.kind == PatchLineKind::Context
+            || line.kind == LineKind::Context
         {
             let selected_line = line.clone();
             new_lines.push(selected_line);
             continue;
         }
 
-        if line.kind == PatchLineKind::Deletion {
+        if line.kind == LineKind::Deletion {
             let rest: String = line.content.chars().skip(1).collect();
-            new_lines.push(PatchLine {
+            new_lines.push(Line {
                 content: format!(" {rest}"),
-                kind: PatchLineKind::Context,
+                kind: LineKind::Context,
             });
             continue;
         }
 
-        if line.kind == PatchLineKind::Addition {
+        if line.kind == LineKind::Addition {
             skipped_newline_message_index = Some(line_idx + 1);
         }
     }

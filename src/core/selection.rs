@@ -25,7 +25,7 @@ pub enum Error {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LineSelection {
+pub enum Item {
     Line(usize),
     Range { start: usize, end: usize },
 }
@@ -45,10 +45,10 @@ fn parse_line_number(value: &str) -> Result<usize, Error> {
     Ok(line)
 }
 
-pub fn parse(value: &str) -> Result<LineSelection, Error> {
+pub fn parse(value: &str) -> Result<Item, Error> {
     let Some((start, end)) = value.split_once('-') else {
         let line = parse_line_number(value)?;
-        let selection = LineSelection::Line(line);
+        let selection = Item::Line(line);
         return Ok(selection);
     };
 
@@ -58,7 +58,7 @@ pub fn parse(value: &str) -> Result<LineSelection, Error> {
         return Err(Error::ReversedRange { start, end });
     }
 
-    Ok(LineSelection::Range { start, end })
+    Ok(Item::Range { start, end })
 }
 
 fn validate_bound(line: usize, total_diff_lines: usize) -> Result<(), Error> {
@@ -73,7 +73,7 @@ fn validate_bound(line: usize, total_diff_lines: usize) -> Result<(), Error> {
 }
 
 pub fn resolve(
-    selections: &[LineSelection],
+    selections: &[Item],
     total_diff_lines: usize,
     diffable_lines: &HashSet<usize>,
 ) -> Result<HashSet<usize>, Error> {
@@ -81,14 +81,14 @@ pub fn resolve(
 
     for selection in selections {
         match *selection {
-            LineSelection::Line(line) => {
+            Item::Line(line) => {
                 validate_bound(line, total_diff_lines)?;
                 if !diffable_lines.contains(&line) {
                     return Err(Error::UnchangedLine { line });
                 }
                 selected_lines.insert(line);
             }
-            LineSelection::Range { start, end } => {
+            Item::Range { start, end } => {
                 validate_bound(end, total_diff_lines)?;
                 let changed_lines = (start..=end).filter(|line| diffable_lines.contains(line));
                 selected_lines.extend(changed_lines);
@@ -103,14 +103,14 @@ pub fn resolve(
 mod tests {
     use std::collections::HashSet;
 
-    use super::{Error, LineSelection};
+    use super::{Error, Item};
 
     #[test]
     fn parses_lines_and_inclusive_ranges() {
         for (value, expected) in [
-            ("2", LineSelection::Line(2)),
-            ("2-5", LineSelection::Range { start: 2, end: 5 }),
-            ("3-3", LineSelection::Range { start: 3, end: 3 }),
+            ("2", Item::Line(2)),
+            ("2-5", Item::Range { start: 2, end: 5 }),
+            ("3-3", Item::Range { start: 3, end: 3 }),
         ] {
             assert!(matches!(super::parse(value), Ok(actual) if actual == expected));
         }
@@ -148,9 +148,9 @@ mod tests {
     #[test]
     fn resolves_mixed_overlapping_selections_without_context() {
         let selections = [
-            LineSelection::Range { start: 1, end: 4 },
-            LineSelection::Range { start: 3, end: 5 },
-            LineSelection::Line(3),
+            Item::Range { start: 1, end: 4 },
+            Item::Range { start: 3, end: 5 },
+            Item::Line(3),
         ];
         let diffable_lines = HashSet::from([2, 3, 5]);
         assert!(matches!(
@@ -163,14 +163,14 @@ mod tests {
     fn rejects_invalid_selections_even_with_valid_lines() {
         let diffable_lines = HashSet::from([2, 3]);
         for selection in [
-            LineSelection::Line(6),
-            LineSelection::Range { start: 2, end: 6 },
-            LineSelection::Range {
+            Item::Line(6),
+            Item::Range { start: 2, end: 6 },
+            Item::Range {
                 start: 1,
                 end: 999_999_999,
             },
         ] {
-            let selections = [LineSelection::Line(2), selection];
+            let selections = [Item::Line(2), selection];
             assert!(matches!(
                 super::resolve(&selections, 5, &diffable_lines),
                 Err(Error::OutOfBounds {
@@ -179,7 +179,7 @@ mod tests {
                 }) if line > 5
             ));
         }
-        let selections = [LineSelection::Line(2), LineSelection::Line(1)];
+        let selections = [Item::Line(2), Item::Line(1)];
         assert!(matches!(
             super::resolve(&selections, 5, &diffable_lines),
             Err(Error::UnchangedLine { line: 1 })
@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn context_only_range_resolves_to_no_lines() {
-        let selections = [LineSelection::Range { start: 1, end: 1 }];
+        let selections = [Item::Range { start: 1, end: 1 }];
         let diffable_lines = HashSet::from([2, 3]);
         assert!(matches!(
             super::resolve(&selections, 4, &diffable_lines),

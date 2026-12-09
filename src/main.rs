@@ -1,23 +1,16 @@
-mod error;
-mod patch;
-mod selection;
-mod version;
+mod commands;
+mod core;
+mod utils;
 
-use std::path::PathBuf;
-use std::process::Command;
+use std::process::ExitCode;
 
-use clap::Parser;
+use clap::Parser as _;
+use commands::{add, version};
+use utils::output::Output;
 
-use crate::error::{Error, Result};
-use crate::patch::{
-    StagedLine, StagedLineKind, TransformOpts, patch_diff_line_count,
-    patch_diff_lines_to_patch_indices, patch_diffable_lines, patch_format_numbered,
-    patch_format_plain, patch_parse, patch_staged_lines, patch_transform,
-};
-
-#[derive(Parser)]
+#[derive(Debug, clap::Parser)]
 #[command(name = "git-add-lines")]
-#[command(version = version::clap_version())]
+#[command(version = version::text())]
 #[command(about = "Stage specific lines from a file")]
 #[command(
     long_about = "Stage specific lines from a file by diff line number.\n\n\
@@ -30,160 +23,35 @@ use crate::patch::{
     git-add-lines src/main.rs          Show numbered diff\n  \
     git-add-lines src/main.rs 2 3 5    Stage diff lines 2, 3, and 5\n  \
     git-add-lines src/main.rs 2-5 8    Stage changed diff lines 2 through 5 and line 8")]
-struct Cli {
-    #[arg(long, help = "Show patch without staging")]
-    dry_run: bool,
+#[command(args_conflicts_with_subcommands = true)]
+struct Arguments {
+    #[command(flatten)]
+    add: add::Arguments,
 
-    #[arg(help = "File to stage lines from")]
-    file: Option<PathBuf>,
-
-    #[arg(
-        help = "Diff line numbers or inclusive ranges to stage (1-indexed, e.g. 2-5)",
-        value_parser = selection::parse
-    )]
-    lines: Vec<selection::LineSelection>,
+    #[command(subcommand)]
+    command: Option<Command>,
 }
 
-struct RunOutput {
-    patch: Option<String>,
-    staged_lines: Vec<StagedLine>,
+#[derive(Clone, Copy, Debug, clap::Subcommand)]
+enum Command {
+    #[command(about = "Show version and build metadata")]
+    Version,
 }
 
-fn main() {
-    let cli = Cli::parse();
-
-    let Some(file) = &cli.file else {
-        eprintln!("Error: file argument is required");
-        std::process::exit(1);
-    };
-
-    match run(file, &cli) {
-        Ok(output) => {
-            if let Some(patch) = output.patch {
-                print!("{patch}");
-                return;
-            }
-            println!(
-                "Staged {} line(s) from {}",
-                output.staged_lines.len(),
-                file.display()
-            );
-            for line in output.staged_lines {
-                let prefix = match line.kind {
-                    StagedLineKind::Addition => "+",
-                    StagedLineKind::Deletion => "-",
-                };
-                println!("  {}{}: {}", prefix, line.line_number, line.content);
-            }
-        }
-        Err(err) => {
-            eprintln!("Error: {err}");
-            std::process::exit(1);
-        }
+fn run(arguments: &Arguments) -> Output {
+    match arguments.command {
+        Some(Command::Version) => version::run(),
+        None => add::run(&arguments.add),
     }
 }
 
-fn git_repo_root() -> Result<PathBuf> {
-    let output = Command::new("git")
-        .args(["rev-parse", "--show-toplevel"])
-        .output()?;
-
-    if !output.status.success() {
-        return Err(Error::GitDiffFailed {
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-        });
+fn main() -> ExitCode {
+    let arguments = Arguments::parse();
+    let output = run(&arguments);
+    if output.success {
+        print!("{}", output.text);
+        return ExitCode::SUCCESS;
     }
-
-    let root = String::from_utf8(output.stdout)?;
-    let trimmed_root = root.trim();
-    let repo_root = PathBuf::from(trimmed_root);
-    Ok(repo_root)
-}
-
-fn run(file: &PathBuf, cli: &Cli) -> Result<RunOutput> {
-    let repo_root = git_repo_root()?;
-
-    let diff_output = Command::new("git")
-        .args(["diff", "--no-color", "--"])
-        .arg(file)
-        .output()?;
-
-    if !diff_output.status.success() {
-        return Err(Error::GitDiffFailed {
-            stderr: String::from_utf8_lossy(&diff_output.stderr).into_owned(),
-        });
-    }
-
-    let diff = String::from_utf8(diff_output.stdout)?;
-
-    if diff.is_empty() {
-        if file.exists() {
-            return Err(Error::NoUnstagedChanges { file: file.clone() });
-        }
-        return Err(Error::FileNotFound { file: file.clone() });
-    }
-
-    let patch = patch_parse(&diff)?;
-
-    if cli.lines.is_empty() {
-        let numbered = patch_format_numbered(&patch);
-        return Ok(RunOutput {
-            patch: Some(numbered),
-            staged_lines: Vec::new(),
-        });
-    }
-
-    let diffable_lines = patch_diffable_lines(&patch);
-    let total_diff_lines = patch_diff_line_count(&patch);
-
-    let selected_lines = selection::resolve(&cli.lines, total_diff_lines, &diffable_lines)?;
-    let patch_indices = patch_diff_lines_to_patch_indices(&patch, &selected_lines)?;
-
-    let transformed = patch_transform(
-        &patch,
-        &TransformOpts {
-            included_line_indices: patch_indices,
-        },
-    )?;
-
-    let patch_str = patch_format_plain(&transformed);
-
-    if patch_str.is_empty() {
-        return Err(Error::NoMatchingLines);
-    }
-
-    if cli.dry_run {
-        return Ok(RunOutput {
-            patch: Some(patch_str),
-            staged_lines: Vec::new(),
-        });
-    }
-
-    let mut patch_file = tempfile::Builder::new()
-        .prefix("git-add-lines-")
-        .suffix(".patch")
-        .tempfile()?;
-    let patch_bytes = patch_str.as_bytes();
-    std::io::Write::write_all(&mut patch_file, patch_bytes)?;
-
-    let patch_path = patch_file.path();
-    let apply_output = Command::new("git")
-        .args(["apply", "--cached"])
-        .arg(patch_path)
-        .current_dir(&repo_root)
-        .output()?;
-
-    if !apply_output.status.success() {
-        return Err(Error::GitApplyFailed {
-            stderr: String::from_utf8_lossy(&apply_output.stderr).into_owned(),
-            patch: patch_str,
-        });
-    }
-
-    let staged_lines = patch_staged_lines(&patch, &selected_lines);
-
-    Ok(RunOutput {
-        patch: None,
-        staged_lines,
-    })
+    eprint!("{}", output.text);
+    ExitCode::FAILURE
 }

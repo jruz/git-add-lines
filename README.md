@@ -4,8 +4,25 @@ Stage specific lines from modified files, independent of hunk boundaries.
 
 ## Installation
 
+Download the binary for your platform from [the latest release](https://github.com/jruz/git-add-lines/releases/latest):
+
+| Platform            | Download                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Linux x86_64        | [Download](https://github.com/jruz/git-add-lines/releases/latest/download/git-add-lines-unknown-linux-musl-x86_64)  |
+| Linux ARM64         | [Download](https://github.com/jruz/git-add-lines/releases/latest/download/git-add-lines-unknown-linux-musl-aarch64) |
+| macOS Intel         | [Download](https://github.com/jruz/git-add-lines/releases/latest/download/git-add-lines-apple-darwin-x86_64)        |
+| macOS Apple Silicon | [Download](https://github.com/jruz/git-add-lines/releases/latest/download/git-add-lines-apple-darwin-aarch64)       |
+
+Install with Nix:
+
 ```bash
-cargo install --path .
+nix profile add github:jruz/git-add-lines
+```
+
+Build from source:
+
+```bash
+nix build github:jruz/git-add-lines#source
 ```
 
 ## Usage
@@ -64,16 +81,17 @@ git-add-lines src/main.rs 2-5 8 12-15
 
 Line numbers are 1-indexed positions within the diff body. Only changed lines (additions and deletions) can be staged.
 
-## Release Builds
+## Development
 
-`just release-build-all` builds all targets in `scripts/release-build.nu` using rootless Podman. Intel macOS is included.
+- `just run`
+- `just check`
+- `just test`
+- `just install`
 
-`just release-build x86_64-unknown-linux-musl` builds only the specified target.
+## Release
 
-Linux release binaries use static musl linking to avoid depending on the host's glibc version.
-
-Toolchains and build caches persist in named volumes derived from the Git origin repository name. Target caches are isolated by compiler and container image. CI uses the same build recipe in `.woodpecker/release.yml`.
+`just release bump <patch|minor|major>` starts a Woodpecker release that builds all targets and publishes them to GitHub.
 
 ## License
 
-[0BSD](LICENSE)
+Licensed under the [EUPL](LICENSE).

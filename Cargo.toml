@@ -1,7 +1,7 @@
 [package]
 description = "Stage specific lines from a file by diff line number"
 edition = "2024"
-license = "0BSD"
+license = "EUPL-1.2+"
 name = "git-add-lines"
 version = "0.3.0"
 
@@ -23,6 +23,9 @@ unsafe_code = "forbid"
 unused = { level = "deny", priority = -1 }
 warnings = "deny"
 
+[build-dependencies]
+thiserror = "=2.0.21"
+
 [lints.clippy]
 cargo = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
@@ -35,10 +38,12 @@ arithmetic_side_effects = "allow"
 blanket_clippy_restriction_lints = "allow"
 cargo_common_metadata = "allow"
 error_impl_error = "allow"
+exhaustive_enums = "allow"
 exhaustive_structs = "allow"
 expect_used = "allow"
 implicit_return = "allow"
 missing_const_for_fn = "allow"
+missing_inline_in_public_items = "allow"
 missing_docs_in_private_items = "allow"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
@@ -47,17 +52,18 @@ multiple_crate_versions = "allow"
 option_if_let_else = "allow"
 pattern_type_mismatch = "allow"
 question_mark_used = "allow"
+rest_pattern_accessible_field = "allow"
 separated_literal_suffix = "allow"
 shadow_reuse = "allow"
 single_call_fn = "allow"
 std_instead_of_alloc = "allow"
 std_instead_of_core = "allow"
 str_to_string = "allow"
-struct_excessive_bools = "allow"
-
-# this project
 print_stderr = "allow"
 print_stdout = "allow"
+struct_excessive_bools = "allow"
+tests_outside_test_module = "allow"
+missing_trait_methods = "allow"
 
 [profile.release]
 codegen-units = 1
@@ -67,3 +73,16 @@ lto = true
 assert_cmd = "2.2.2"
 predicates = "3.1.4"
 tempfile = "3.27.0"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.fast]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 16
+incremental = true

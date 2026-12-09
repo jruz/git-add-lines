@@ -1,5 +1,5 @@
 {
-  "revision": "b6a98e32d1653a87bab80ffc93be517e523fc3ab",
-  "review": ["woodpecker-settings.yaml"],
+  "review": ["woodpecker-settings.yaml", "flake.nix", "flake.lock"],
+  "revision": "7d2e1c722fc7553892b7b79c7667327e988a860e",
   "template": "jruz/template-rs"
 }

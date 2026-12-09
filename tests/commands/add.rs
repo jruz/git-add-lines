@@ -102,32 +102,6 @@ mod tests {
     }
 
     #[test]
-    fn version_flag() {
-        let expected_stdout = format!(
-            "git-add-lines \nversion: {}\nrevision: {}\nbuild-time: {}\n",
-            env!("CARGO_PKG_VERSION"),
-            env!("REVISION"),
-            env!("BUILD_TIME"),
-        );
-        cargo_bin_cmd!("git-add-lines")
-            .arg("--version")
-            .assert()
-            .success()
-            .stdout(expected_stdout);
-    }
-
-    #[test]
-    fn help_flag() {
-        let expected_stdout_1 =
-            predicate::str::contains("Stage specific lines from a file by diff line number");
-        cargo_bin_cmd!("git-add-lines")
-            .arg("--help")
-            .assert()
-            .success()
-            .stdout(expected_stdout_1);
-    }
-
-    #[test]
     fn no_arguments_shows_error() {
         let expected_stderr_1 = predicate::str::contains("required");
         cargo_bin_cmd!("git-add-lines")
